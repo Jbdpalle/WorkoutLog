@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import type { Person } from "@prisma/client";
 import type { DayPlan, WorkoutType } from "@/lib/program";
 import { dayKey } from "@/lib/dates";
 
@@ -13,6 +14,8 @@ interface Props {
   phaseLabel: string;
   programDay: number;
   weeklyPlan: DayPlan;
+  people: Person[];
+  defaultPersonId?: string;
 }
 
 const TYPE_LABELS: Record<WorkoutType, string> = {
@@ -35,13 +38,22 @@ export function NewWorkoutForm({
   phaseLabel,
   programDay,
   weeklyPlan,
+  people,
+  defaultPersonId,
 }: Props) {
   const router = useRouter();
   const [type, setType] = useState<WorkoutType>(defaultType);
   const [date, setDate] = useState(dayKey(new Date()));
   const [rounds, setRounds] = useState(defaultRounds);
+  const [participantIds, setParticipantIds] = useState<string[]>(
+    defaultPersonId ? [defaultPersonId] : people[0] ? [people[0].id] : []
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function toggleParticipant(id: string) {
+    setParticipantIds((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]));
+  }
 
   function selectType(t: WorkoutType) {
     setType(t);
@@ -51,6 +63,10 @@ export function NewWorkoutForm({
   }
 
   async function start() {
+    if (participantIds.length === 0) {
+      setError("Pick at least one person.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -63,6 +79,7 @@ export function NewWorkoutForm({
           programDay,
           rounds,
           date,
+          participantIds,
         }),
       });
       if (!res.ok) throw new Error("Failed to start workout");
@@ -128,6 +145,29 @@ export function NewWorkoutForm({
             />
           </div>
         </div>
+
+        {people.length > 1 && (
+          <div>
+            <label className="label">Who's doing this?</label>
+            <div className="flex flex-wrap gap-2">
+              {people.map((p) => (
+                <button
+                  key={p.id}
+                  className={participantIds.includes(p.id) ? "btn-primary" : "btn-secondary"}
+                  onClick={() => toggleParticipant(p.id)}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+            {participantIds.length > 1 && (
+              <p className="mt-1 text-xs text-slate-500">
+                Doing this together: logging becomes a tick-mark per person per exercise, using the
+                same target reps — no need to type reps for everyone separately.
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       {error && <p className="text-sm text-red-500">{error}</p>}

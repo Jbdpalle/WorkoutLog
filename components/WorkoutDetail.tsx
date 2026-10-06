@@ -2,37 +2,53 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Exercise, WorkoutLog } from "@prisma/client";
+import type { Exercise, Person, WorkoutLog, WorkoutParticipant } from "@prisma/client";
 import type { ExerciseTemplate } from "@/lib/program";
 import { dayKey } from "@/lib/dates";
 
-type WorkoutWithExercises = WorkoutLog & { exercises: Exercise[] };
+type WorkoutWithExtras = WorkoutLog & {
+  exercises: Exercise[];
+  participants: (WorkoutParticipant & { person: Person })[];
+};
 
 interface Props {
-  workout: WorkoutWithExercises;
+  workout: WorkoutWithExtras;
   template: ExerciseTemplate[];
 }
 
-function buildRoundState(workout: WorkoutWithExercises, template: ExerciseTemplate[]) {
-  const values: Record<number, Record<string, string>> = {};
+interface RoundEntry {
+  actualReps: string;
+  completed: boolean;
+}
+
+// roundData[round][personId][exerciseName]
+type RoundData = Record<number, Record<string, Record<string, RoundEntry>>>;
+
+function buildRoundState(workout: WorkoutWithExtras, template: ExerciseTemplate[], participants: Person[]) {
+  const data: RoundData = {};
   const saved: Record<number, boolean> = {};
   for (let r = 1; r <= Math.max(workout.rounds, 1); r++) {
-    const existing = workout.exercises.filter((e) => e.round === r);
-    if (existing.length > 0) {
-      values[r] = Object.fromEntries(existing.map((e) => [e.name, e.actualReps ?? ""]));
-      saved[r] = true;
-    } else {
-      values[r] = Object.fromEntries(template.map((t) => [t.name, ""]));
-      saved[r] = false;
+    const existingForRound = workout.exercises.filter((e) => e.round === r);
+    saved[r] = existingForRound.length > 0;
+    data[r] = {};
+    for (const p of participants) {
+      data[r][p.id] = {};
+      for (const t of template) {
+        const ex = existingForRound.find((e) => e.personId === p.id && e.name === t.name);
+        data[r][p.id][t.name] = { actualReps: ex?.actualReps ?? "", completed: ex?.completed ?? false };
+      }
     }
   }
-  return { values, saved };
+  return { data, saved };
 }
 
 export function WorkoutDetail({ workout, template }: Props) {
   const router = useRouter();
-  const initial = buildRoundState(workout, template);
-  const [roundValues, setRoundValues] = useState(initial.values);
+  const participants = workout.participants.map((wp) => wp.person);
+  const isGroup = participants.length > 1;
+
+  const initial = buildRoundState(workout, template, participants);
+  const [roundData, setRoundData] = useState<RoundData>(initial.data);
   const [roundSaved, setRoundSaved] = useState(initial.saved);
   const [savingRound, setSavingRound] = useState<number | null>(null);
 
@@ -40,6 +56,40 @@ export function WorkoutDetail({ workout, template }: Props) {
   const [notes, setNotes] = useState(workout.notes ?? "");
   const [durationMin, setDurationMin] = useState(workout.durationMin?.toString() ?? "");
   const [busy, setBusy] = useState(false);
+
+  function setReps(round: number, personId: string, name: string, value: string) {
+    setRoundData((prev) => ({
+      ...prev,
+      [round]: {
+        ...prev[round],
+        [personId]: { ...prev[round][personId], [name]: { actualReps: value, completed: Boolean(value) } },
+      },
+    }));
+  }
+
+  function toggleTick(round: number, personId: string, name: string, target: string) {
+    setRoundData((prev) => {
+      const current = prev[round][personId][name];
+      const completed = !current.completed;
+      return {
+        ...prev,
+        [round]: {
+          ...prev[round],
+          [personId]: {
+            ...prev[round][personId],
+            [name]: { completed, actualReps: completed ? target : "" },
+          },
+        },
+      };
+    });
+  }
+
+  function duplicatePreviousRound(round: number) {
+    setRoundData((prev) => ({
+      ...prev,
+      [round]: JSON.parse(JSON.stringify(prev[round - 1])),
+    }));
+  }
 
   async function saveRound(round: number) {
     setSavingRound(round);
@@ -49,10 +99,14 @@ export function WorkoutDetail({ workout, template }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           round,
-          exercises: template.map((t) => ({
-            name: t.name,
-            targetReps: t.targetReps,
-            actualReps: roundValues[round][t.name] || null,
+          byPerson: participants.map((p) => ({
+            personId: p.id,
+            exercises: template.map((t) => ({
+              name: t.name,
+              targetReps: t.targetReps,
+              actualReps: roundData[round][p.id][t.name].actualReps || null,
+              completed: roundData[round][p.id][t.name].completed,
+            })),
           })),
         }),
       });
@@ -95,6 +149,7 @@ export function WorkoutDetail({ workout, template }: Props) {
 
   const rounds = Array.from({ length: Math.max(workout.rounds, 1) }, (_, i) => i + 1);
   const completedCount = rounds.filter((r) => roundSaved[r]).length;
+  const participantNames = participants.map((p) => p.name).join(", ");
 
   return (
     <div className="flex flex-col gap-4">
@@ -105,6 +160,7 @@ export function WorkoutDetail({ workout, template }: Props) {
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {completedCount}/{rounds.length} round{rounds.length === 1 ? "" : "s"} logged
+            {participantNames ? ` · ${participantNames}` : ""}
           </p>
         </div>
         <button className="btn-secondary text-red-500" onClick={remove} disabled={busy}>
@@ -141,29 +197,61 @@ export function WorkoutDetail({ workout, template }: Props) {
             <p className="font-medium">
               Round {r} of {rounds.length}
             </p>
-            {roundSaved[r] && (
-              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">✓ Saved</span>
-            )}
-          </div>
-          {template.map((t) => (
-            <div key={t.name} className="flex items-center gap-3">
-              <div className="w-40 shrink-0">
-                <p className="text-sm font-medium">{t.name}</p>
-                <p className="text-xs text-slate-500">target: {t.targetReps || "—"}</p>
-              </div>
-              <input
-                className="input"
-                placeholder={`e.g. ${t.targetReps || "done"}`}
-                value={roundValues[r][t.name] ?? ""}
-                onChange={(e) =>
-                  setRoundValues((prev) => ({
-                    ...prev,
-                    [r]: { ...prev[r], [t.name]: e.target.value },
-                  }))
-                }
-              />
+            <div className="flex items-center gap-2">
+              {r > 1 && (
+                <button className="btn-secondary text-xs" onClick={() => duplicatePreviousRound(r)}>
+                  Same as round {r - 1}
+                </button>
+              )}
+              {roundSaved[r] && (
+                <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">✓ Saved</span>
+              )}
             </div>
-          ))}
+          </div>
+
+          {!isGroup ? (
+            // Solo workout — one text input per exercise, as before.
+            template.map((t) => (
+              <div key={t.name} className="flex items-center gap-3">
+                <div className="w-40 shrink-0">
+                  <p className="text-sm font-medium">{t.name}</p>
+                  <p className="text-xs text-slate-500">target: {t.targetReps || "—"}</p>
+                </div>
+                <input
+                  className="input"
+                  placeholder={`e.g. ${t.targetReps || "done"}`}
+                  value={roundData[r][participants[0].id][t.name]?.actualReps ?? ""}
+                  onChange={(e) => setReps(r, participants[0].id, t.name, e.target.value)}
+                />
+              </div>
+            ))
+          ) : (
+            // Shared workout — same exercises for everyone, tick each person off.
+            template.map((t) => (
+              <div key={t.name} className="flex flex-col gap-1.5 border-b border-slate-100 pb-2 last:border-0 last:pb-0 dark:border-slate-800">
+                <div>
+                  <p className="text-sm font-medium">{t.name}</p>
+                  <p className="text-xs text-slate-500">target: {t.targetReps || "—"}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {participants.map((p) => {
+                    const entry = roundData[r][p.id][t.name];
+                    return (
+                      <button
+                        key={p.id}
+                        className={entry.completed ? "btn-primary" : "btn-secondary"}
+                        onClick={() => toggleTick(r, p.id, t.name, t.targetReps)}
+                      >
+                        {entry.completed ? "✓ " : ""}
+                        {p.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+
           <button
             className="btn-primary self-start"
             onClick={() => saveRound(r)}

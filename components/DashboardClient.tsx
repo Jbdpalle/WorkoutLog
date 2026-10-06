@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import type { Settings, WaterLog, SleepLog, WorkoutLog, Exercise } from "@prisma/client";
+import type { Settings, WaterLog, SleepLog, WorkoutLog, Exercise, Person, WeightLog } from "@prisma/client";
 import type { DayPlan } from "@/lib/program";
 import {
   Bar,
@@ -11,6 +11,7 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  Legend,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -18,6 +19,7 @@ import {
   YAxis,
 } from "recharts";
 import { dayKey, firstNumber, lastNDayKeys, shortLabel } from "@/lib/dates";
+import { displayToKg, kgToDisplay, type WeightUnit } from "@/lib/weight";
 
 type WorkoutWithExercises = WorkoutLog & { exercises: Exercise[] };
 
@@ -30,6 +32,8 @@ interface Props {
   todaySleep: SleepLog | null;
   programInfo: { elapsedDays: number; dayInCycle: number; cycleNumber: number; phase: { label: string; guidance?: string } };
   weeklyPlan: DayPlan;
+  people: Person[];
+  weightLogs: WeightLog[];
 }
 
 const PLAN_COPY: Record<DayPlan["type"], string> = {
@@ -38,6 +42,8 @@ const PLAN_COPY: Record<DayPlan["type"], string> = {
   REST: "Rest day",
   MOBILITY: "Mobility day",
 };
+
+const PERSON_COLORS = ["#3b82f6", "#f97316", "#10b981", "#ec4899", "#8b5cf6", "#eab308"];
 
 export function DashboardClient({
   settings,
@@ -48,12 +54,19 @@ export function DashboardClient({
   todaySleep,
   programInfo,
   weeklyPlan,
+  people,
+  weightLogs,
 }: Props) {
   const router = useRouter();
   const [waterGoal, setWaterGoal] = useState(settings.waterGoalMl);
   const [sleepGoal, setSleepGoal] = useState(settings.sleepGoalHrs);
   const [busy, setBusy] = useState(false);
   const [sleepInput, setSleepInput] = useState(todaySleep ? String(todaySleep.hours) : "");
+
+  const defaultPerson = people.find((p) => p.isDefault) ?? people[0];
+  const [selectedPersonId, setSelectedPersonId] = useState(defaultPerson?.id ?? "");
+  const [weightInput, setWeightInput] = useState("");
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>((settings.weightUnit as WeightUnit) ?? "kg");
 
   const waterChartData = useMemo(() => {
     const keys = lastNDayKeys(14);
@@ -78,8 +91,10 @@ export function DashboardClient({
     return [...recentWorkouts]
       .reverse()
       .map((w) => {
-        // Round 1's Push-ups as the representative value for the trend line.
-        const pushups = w.exercises.find((e) => e.name === "Push-ups" && e.round === 1);
+        // Round 1's Push-ups (for the selected person) as the trend line's value.
+        const pushups = w.exercises.find(
+          (e) => e.name === "Push-ups" && e.round === 1 && e.personId === selectedPersonId
+        );
         const reps = firstNumber(pushups?.actualReps) ?? firstNumber(pushups?.targetReps);
         return {
           day: shortLabel(dayKey(w.date)),
@@ -87,7 +102,29 @@ export function DashboardClient({
         };
       })
       .filter((d) => d.reps > 0);
-  }, [recentWorkouts]);
+  }, [recentWorkouts, selectedPersonId]);
+
+  const weightChartData = useMemo(() => {
+    const days = lastNDayKeys(30);
+    const byDay = new Map<string, Record<string, number>>();
+    for (const log of weightLogs) {
+      const person = people.find((p) => p.id === log.personId);
+      if (!person) continue;
+      const k = dayKey(log.date);
+      if (!byDay.has(k)) byDay.set(k, {});
+      byDay.get(k)![person.name] = Number(kgToDisplay(log.weightKg, weightUnit).toFixed(1));
+    }
+    return days.map((k) => ({ day: shortLabel(k), ...(byDay.get(k) ?? {}) }));
+  }, [weightLogs, people, weightUnit]);
+
+  const latestWeightByPerson = useMemo(() => {
+    const map = new Map<string, WeightLog>();
+    for (const log of weightLogs) {
+      const existing = map.get(log.personId);
+      if (!existing || new Date(log.date) > new Date(existing.date)) map.set(log.personId, log);
+    }
+    return map;
+  }, [weightLogs]);
 
   async function addWater(amountMl: number) {
     setBusy(true);
@@ -148,6 +185,38 @@ export function DashboardClient({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sleepGoalHrs: sleepGoal }),
+      });
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function logWeight() {
+    const value = Number(weightInput);
+    if (!Number.isFinite(value) || value <= 0 || !selectedPersonId) return;
+    setBusy(true);
+    try {
+      await fetch("/api/weight", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ personId: selectedPersonId, weightKg: displayToKg(value, weightUnit) }),
+      });
+      setWeightInput("");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveWeightUnit(unit: WeightUnit) {
+    setWeightUnit(unit);
+    setBusy(true);
+    try {
+      await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ weightUnit: unit }),
       });
       router.refresh();
     } finally {
@@ -277,6 +346,58 @@ export function DashboardClient({
         </div>
       </div>
 
+      {/* Weight */}
+      <div className="card">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="label">⚖️ Weight</p>
+          <div className="flex gap-1 text-xs">
+            {(["kg", "lbs"] as WeightUnit[]).map((u) => (
+              <button
+                key={u}
+                className={weightUnit === u ? "btn-primary px-2 py-1" : "btn-secondary px-2 py-1"}
+                onClick={() => saveWeightUnit(u)}
+              >
+                {u}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <select
+            className="input w-auto"
+            value={selectedPersonId}
+            onChange={(e) => setSelectedPersonId(e.target.value)}
+          >
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <input
+            type="number"
+            step="0.1"
+            className="input w-28"
+            placeholder={weightUnit}
+            value={weightInput}
+            onChange={(e) => setWeightInput(e.target.value)}
+          />
+          <button className="btn-primary" disabled={busy || !weightInput} onClick={logWeight}>
+            Log
+          </button>
+        </div>
+        {latestWeightByPerson.get(selectedPersonId) && (
+          <p className="mt-2 text-xs text-slate-500">
+            Last recorded: {kgToDisplay(latestWeightByPerson.get(selectedPersonId)!.weightKg, weightUnit).toFixed(1)}{" "}
+            {weightUnit} on{" "}
+            {new Date(latestWeightByPerson.get(selectedPersonId)!.date).toLocaleDateString(undefined, {
+              month: "short",
+              day: "numeric",
+            })}
+          </p>
+        )}
+      </div>
+
       {/* Charts */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="card">
@@ -308,7 +429,38 @@ export function DashboardClient({
         </div>
 
         <div className="card sm:col-span-2">
-          <p className="label mb-2">Push-up trend — last {pushupTrend.length || 0} workouts</p>
+          <p className="label mb-2">Weight — last 30 days</p>
+          {weightLogs.length > 0 ? (
+            <ResponsiveContainer width="100%" height={200}>
+              <LineChart data={weightChartData}>
+                <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                <XAxis dataKey="day" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} width={40} domain={["auto", "auto"]} />
+                <Tooltip />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                {people.map((p, i) => (
+                  <Line
+                    key={p.id}
+                    type="monotone"
+                    dataKey={p.name}
+                    stroke={PERSON_COLORS[i % PERSON_COLORS.length]}
+                    strokeWidth={2}
+                    connectNulls
+                    dot
+                  />
+                ))}
+              </LineChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="py-8 text-center text-sm text-slate-400">Log a weight entry to see the trend here.</p>
+          )}
+        </div>
+
+        <div className="card sm:col-span-2">
+          <p className="label mb-2">
+            Push-up trend{people.find((p) => p.id === selectedPersonId) ? ` — ${people.find((p) => p.id === selectedPersonId)!.name}` : ""}
+            {" — "}last {pushupTrend.length || 0} workouts
+          </p>
           {pushupTrend.length > 1 ? (
             <ResponsiveContainer width="100%" height={180}>
               <LineChart data={pushupTrend}>

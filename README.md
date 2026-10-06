@@ -11,10 +11,21 @@ skipping rope, 3 sessions/week).
 - **Log a workout** — pick Workout A (Strength), Workout B (Athletic), or a
   Minimum Day, set the date and number of rounds, then log **each round
   separately** — round 1's actual reps don't have to match round 2's, and
-  you can come back and edit either one independently at any time.
-- **History** — browse every past workout, water, and sleep entry; click any
-  workout to see its full round-by-round breakdown, edit any round, or
-  delete the whole entry.
+  you can come back and edit either one independently at any time. Did the
+  same thing twice? Hit **Same as round N** to copy a previous round's
+  entries into the current one and just adjust what changed, instead of
+  re-entering everything.
+- **History** — browse every past workout, water, sleep, and weight entry;
+  click any workout to see its full round-by-round breakdown, edit any
+  round, or delete the whole entry.
+- **Weight** — log it from the dashboard (kg or lbs, your pick), see a
+  trend chart, and a History tab for every entry.
+- **People** — add your family (or anyone) from the People page. Weight and
+  workouts both track who's who — do a workout solo and it's exactly the
+  rep-entry flow above; pick more than one person on a workout and it
+  switches to a tick-mark per person per exercise instead (you're all doing
+  the same reps, so there's nothing to type), while still keeping each
+  person's individual progress charts and history separate.
 
 ## Stack & why
 
@@ -62,6 +73,20 @@ Day 1, and start logging.
 - There's no automated test suite yet (none was requested) — if you want
   regression coverage as this grows, the natural next step is a handful of
   route-handler tests against a throwaway Postgres database.
+- For the People/weight/family-workout update specifically: seeded a local
+  Postgres database with workout data shaped like pre-existing production
+  data, ran the actual backfill migration against it, and confirmed every
+  row survived with the right values. Then, through a real browser:
+  confirmed the legacy workout still showed up correctly attributed to the
+  seeded "Me" person; added two more people and logged weight for all
+  three (dashboard chart and History both reflected it); started a 3-person
+  workout, ticked two of three people off on one exercise, saved,
+  duplicated that round into round 2 with "Same as round 1" and confirmed
+  only the two ticked people carried over, saved round 2, and checked the
+  underlying data directly — exactly the two ticked people had
+  target-reps recorded, the third had none; separately re-ran a solo
+  (single-person) workout to confirm the original plain rep-entry UI and
+  its own "Same as round 1" still work unchanged.
 
 ## Your data / backup
 
@@ -77,6 +102,30 @@ Neon (the database provider this README uses via Vercel) may also offer
 built-in backups/point-in-time restore on its free tier — I haven't
 verified current details, so check its dashboard rather than relying only
 on the `pg_dump` above.
+
+## Updating your already-deployed database
+
+If you already have this running on Vercel with real logged data, pulling
+this update adds a migration (`prisma/migrations/..._add_people_weight_participants`)
+that changes the schema — it's **safe to run and won't lose anything**:
+every existing workout and exercise entry gets automatically attributed to
+a seeded "Me" person (rename them from the People page afterward, and add
+your family alongside). I tested this exact migration against a database
+seeded with pre-existing workout data before writing this, and verified
+every row survived with the right values. Still, this is your real data,
+so the usual advice applies: a `pg_dump` (see above) before running it
+costs you a minute and means you can always get back to exactly where you
+started.
+
+```bash
+git pull
+npm install
+npx prisma migrate deploy   # against the same DATABASE_URL your deployed app uses
+```
+
+Then redeploy on Vercel (push triggers it automatically, or redeploy
+manually from the Deployments tab) so the running app picks up the new
+code alongside the new schema.
 
 ## Deploying to Vercel
 
@@ -177,6 +226,22 @@ guessed:
    the alternation is anchored to your actual start date, not just any
    Monday. Verified against your notes' own Week 1 / Week 2 example for two
    full weeks before pushing this.
+
+## Assumptions made for weight tracking & family workouts
+
+Two calls I made without asking first, both easy to change if they're wrong:
+
+1. **Weight unit defaults to kg**, stored internally in kg regardless of
+   display unit (a per-install toggle on the dashboard switches the
+   display, including the chart, to lbs). If you'd rather it defaulted to
+   lbs, that's a one-line change — just say so.
+2. **Ticking someone off on a shared workout auto-records them at the
+   round's full target reps**, not just a bare "attended" mark — since
+   you're all doing the same exercises, this means each person's
+   individual progress charts still have a real number to plot, not a
+   gap. If someone did fewer reps than the group target on a shared
+   workout, logging that workout solo (just them) still gets you the free
+   text entry for exact reps.
 
 ## A bug I found and fixed while building the rounds feature
 

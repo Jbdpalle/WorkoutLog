@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getProgramDay, getWeeklyPlan, type WorkoutType } from "@/lib/program";
+import { getOrCreatePeople, getDefaultPerson } from "@/lib/people";
 import { NewWorkoutForm } from "@/components/NewWorkoutForm";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,8 @@ export default async function NewWorkoutPage({
   const settings = await getSettings();
   const programInfo = getProgramDay(settings.programStartDate, new Date());
   const weeklyPlan = getWeeklyPlan(settings.programStartDate, new Date());
+  const people = await getOrCreatePeople();
+  const defaultPerson = await getDefaultPerson();
 
   const queryType =
     sp.type === "A" || sp.type === "B" || sp.type === "MIN" ? (sp.type as WorkoutType) : null;
@@ -38,6 +41,8 @@ export default async function NewWorkoutPage({
       phaseLabel={programInfo.phase.label}
       programDay={programInfo.dayInCycle}
       weeklyPlan={weeklyPlan}
+      people={people}
+      defaultPersonId={defaultPerson?.id ?? people[0]?.id}
     />
   );
 }

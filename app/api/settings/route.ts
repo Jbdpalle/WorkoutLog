@@ -23,6 +23,7 @@ export async function PATCH(req: NextRequest) {
       ...(body.programStartDate !== undefined
         ? { programStartDate: body.programStartDate ? new Date(body.programStartDate) : null }
         : {}),
+      ...(body.weightUnit !== undefined ? { weightUnit: body.weightUnit } : {}),
     },
   });
   return NextResponse.json(settings);

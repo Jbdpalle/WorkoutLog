@@ -13,7 +13,10 @@ export default async function WorkoutDetailPage({
   const { id } = await params;
   const workout = await prisma.workoutLog.findUnique({
     where: { id },
-    include: { exercises: { orderBy: [{ round: "asc" }, { order: "asc" }] } },
+    include: {
+      exercises: { orderBy: [{ round: "asc" }, { order: "asc" }] },
+      participants: { include: { person: true }, orderBy: { person: { order: "asc" } } },
+    },
   });
 
   if (!workout) notFound();

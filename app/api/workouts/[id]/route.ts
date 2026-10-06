@@ -7,7 +7,10 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
   const { id } = await params;
   const workout = await prisma.workoutLog.findUnique({
     where: { id },
-    include: { exercises: { orderBy: [{ round: "asc" }, { order: "asc" }] } },
+    include: {
+      exercises: { orderBy: [{ round: "asc" }, { order: "asc" }] },
+      participants: { include: { person: true } },
+    },
   });
   if (!workout) return NextResponse.json({ error: "not found" }, { status: 404 });
   return NextResponse.json(workout);

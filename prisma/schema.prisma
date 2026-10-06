@@ -12,6 +12,33 @@ model Settings {
   waterGoalMl      Int       @default(2500)
   sleepGoalHrs     Float     @default(8)
   programStartDate DateTime?
+  /// "kg" or "lbs" — display only, weights are always stored in kg.
+  weightUnit       String    @default("kg")
+}
+
+/// A household member — tracked separately for weight and individual
+/// workout progress, and selectable as a participant on shared workouts.
+model Person {
+  id          String               @id @default(cuid())
+  name        String
+  /// The original single-user account this app started as — seeded once,
+  /// can be renamed but (from the UI) not deleted, so there's always
+  /// someone to attribute pre-existing data to.
+  isDefault   Boolean              @default(false)
+  order       Int                  @default(0)
+  createdAt   DateTime             @default(now())
+  weightLogs  WeightLog[]
+  exercises   Exercise[]
+  workouts    WorkoutParticipant[]
+}
+
+model WeightLog {
+  id        String   @id @default(cuid())
+  personId  String
+  person    Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  date      DateTime @default(now())
+  weightKg  Float
+  createdAt DateTime @default(now())
 }
 
 model WaterLog {
@@ -31,25 +58,47 @@ model SleepLog {
 }
 
 model WorkoutLog {
-  id          String     @id @default(cuid())
-  date        DateTime   @default(now())
-  workoutType String
-  phaseLabel  String?
-  programDay  Int?
-  rounds      Int        @default(2)
-  durationMin Float?
-  notes       String?
-  exercises   Exercise[]
-  createdAt   DateTime   @default(now())
+  id           String               @id @default(cuid())
+  date         DateTime             @default(now())
+  workoutType  String
+  phaseLabel   String?
+  programDay   Int?
+  rounds       Int                  @default(2)
+  durationMin  Float?
+  notes        String?
+  exercises    Exercise[]
+  participants WorkoutParticipant[]
+  createdAt    DateTime             @default(now())
+}
+
+/// Who took part in a given workout session — a workout with more than one
+/// participant is a shared/family session (tick-mark logging); exactly one
+/// participant is a normal solo session (full rep entry, as before).
+model WorkoutParticipant {
+  id        String     @id @default(cuid())
+  workoutId String
+  workout   WorkoutLog @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  personId  String
+  person    Person     @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@unique([workoutId, personId])
 }
 
 model Exercise {
   id         String     @id @default(cuid())
   workoutId  String
   workout    WorkoutLog @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  personId   String
+  person     Person     @relation(fields: [personId], references: [id], onDelete: Cascade)
   round      Int        @default(1)
   name       String
   targetReps String?
   actualReps String?
+  /// Set on shared/family workouts, where logging is a tick-mark rather
+  /// than typed reps; actualReps still gets filled in (= targetReps) so
+  /// individual progress charts have a real number either way.
+  completed  Boolean    @default(false)
   order      Int        @default(0)
+
+  @@index([personId, name])
 }

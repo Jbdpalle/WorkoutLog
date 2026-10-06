@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getProgramDay, getWeeklyPlan } from "@/lib/program";
+import { getOrCreatePeople } from "@/lib/people";
 import { DashboardClient } from "@/components/DashboardClient";
 
 // This page reads live data straight from the database on every request —
@@ -26,7 +27,7 @@ export default async function DashboardPage() {
   since.setDate(since.getDate() - 13); // 14-day window including today
   const sinceStart = startOfDay(since);
 
-  const [waterLogs, sleepLogs, recentWorkouts] = await Promise.all([
+  const [waterLogs, sleepLogs, recentWorkouts, people, weightLogs] = await Promise.all([
     prisma.waterLog.findMany({
       where: { date: { gte: sinceStart } },
       orderBy: { date: "asc" },
@@ -37,8 +38,13 @@ export default async function DashboardPage() {
     }),
     prisma.workoutLog.findMany({
       orderBy: { date: "desc" },
-      take: 10,
+      take: 20,
       include: { exercises: { orderBy: [{ round: "asc" }, { order: "asc" }] } },
+    }),
+    getOrCreatePeople(),
+    prisma.weightLog.findMany({
+      where: { date: { gte: sinceStart } },
+      orderBy: { date: "asc" },
     }),
   ]);
 
@@ -64,6 +70,8 @@ export default async function DashboardPage() {
       todaySleep={todaySleep ?? null}
       programInfo={programInfo}
       weeklyPlan={weeklyPlan}
+      people={people}
+      weightLogs={weightLogs}
     />
   );
 }
