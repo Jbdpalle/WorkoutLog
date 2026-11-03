@@ -26,6 +26,15 @@ skipping rope, 3 sessions/week).
   switches to a tick-mark per person per exercise instead (you're all doing
   the same reps, so there's nothing to type), while still keeping each
   person's individual progress charts and history separate.
+- **Sprint** — an optional 8-week habit-change challenge, separate from the
+  workout program above. A daily 5-habit scorecard lives right on the
+  Dashboard (trained, protein every meal, dinner by 7, no unplanned
+  takeout, 7+ hrs sleep) with a streak counter and a "never miss twice"
+  nudge the day after a partial day. The Sprint page adds a 56-day
+  color-coded grid, a weekly check-in (waist measurement, optional weight,
+  a "took my photo" tick, and a waist trend chart), and a Playbook tab with
+  the meal plan, safe takeout orders, and discipline rules to fall back on.
+  Per-person like everything else above.
 
 ## Stack & why
 
@@ -87,6 +96,15 @@ Day 1, and start logging.
   target-reps recorded, the third had none; separately re-ran a solo
   (single-person) workout to confirm the original plain rep-entry UI and
   its own "Same as round 1" still work unchanged.
+- For the Sprint feature: ticked 4 of 5 habits on the dashboard and
+  confirmed the score and streak; started a sprint and confirmed the grid's
+  Day 1 cell matched that score exactly; seeded a partial (1/5) day for
+  "yesterday" via the API and confirmed the "never miss twice" warning
+  appeared only once today also dropped below 4/5, and disappeared once
+  back at 4+; submitted a weekly check-in (waist + weight + photo tick) and
+  confirmed the waist entry persisted correctly via the API and the weight
+  portion flowed through to the existing Dashboard weight card and History
+  tab, since it reuses that same endpoint rather than duplicating it.
 
 ## Your data / backup
 
@@ -242,6 +260,34 @@ Two calls I made without asking first, both easy to change if they're wrong:
    gap. If someone did fewer reps than the group target on a shared
    workout, logging that workout solo (just them) still gets you the free
    text entry for exact reps.
+
+## Where the Sprint content came from, and calls I made building it
+
+The habit scorecard, meal plan, safe takeout orders, and discipline rules
+in the Playbook tab are transcribed from a coaching conversation that
+happened in a *different* Claude chat (not this coding session) and
+produced a one-off claude.ai Artifact. This app's Sprint feature rebuilds
+that same plan as a real, database-backed part of the app instead of a
+disconnected Artifact — same content, now shared across your devices and
+tied into the weight/history tracking that already existed here.
+
+A few judgment calls, all easy to revisit:
+
+1. **The Playbook is static reference content**, not editable from the UI —
+   same approach as the workout program's phase data. If you want the 3
+   safe takeout orders or the meal timeline editable in-app, that's a
+   reasonable follow-up, just say so.
+2. **Streak definition**: consecutive days scoring 4/5 or better, counting
+   backward from today if today's already at 4+, or from yesterday if
+   today isn't there yet — so a streak doesn't look broken while today is
+   still in progress. An unlogged day counts as 0/5 (a miss), same as the
+   grid's "missed" color.
+3. **Sprint length is fixed at 56 days** (8 weeks) per the original plan,
+   starting whenever you hit "Start 8-week sprint today" — one sprint at a
+   time per person; starting a new one after finishing (or resetting) just
+   means hitting that button again.
+4. **Waist defaults to cm** (toggle to inches), same pattern as weight
+   defaulting to kg.
 
 ## A bug I found and fixed while building the rounds feature
 

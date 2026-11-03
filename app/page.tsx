@@ -27,7 +27,7 @@ export default async function DashboardPage() {
   since.setDate(since.getDate() - 13); // 14-day window including today
   const sinceStart = startOfDay(since);
 
-  const [waterLogs, sleepLogs, recentWorkouts, people, weightLogs] = await Promise.all([
+  const [waterLogs, sleepLogs, recentWorkouts, people, weightLogs, habitLogs] = await Promise.all([
     prisma.waterLog.findMany({
       where: { date: { gte: sinceStart } },
       orderBy: { date: "asc" },
@@ -43,6 +43,10 @@ export default async function DashboardPage() {
     }),
     getOrCreatePeople(),
     prisma.weightLog.findMany({
+      where: { date: { gte: sinceStart } },
+      orderBy: { date: "asc" },
+    }),
+    prisma.habitLog.findMany({
       where: { date: { gte: sinceStart } },
       orderBy: { date: "asc" },
     }),
@@ -72,6 +76,7 @@ export default async function DashboardPage() {
       weeklyPlan={weeklyPlan}
       people={people}
       weightLogs={weightLogs}
+      habitLogs={habitLogs}
     />
   );
 }

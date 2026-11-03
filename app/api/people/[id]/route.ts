@@ -6,10 +6,20 @@ type RouteContext = { params: Promise<{ id: string }> };
 export async function PATCH(req: NextRequest, { params }: RouteContext) {
   const { id } = await params;
   const body = await req.json();
-  const name = typeof body.name === "string" ? body.name.trim() : "";
-  if (!name) return NextResponse.json({ error: "name is required" }, { status: 400 });
 
-  const person = await prisma.person.update({ where: { id }, data: { name } });
+  if (body.name !== undefined && !String(body.name).trim()) {
+    return NextResponse.json({ error: "name can't be blank" }, { status: 400 });
+  }
+
+  const person = await prisma.person.update({
+    where: { id },
+    data: {
+      ...(body.name !== undefined ? { name: String(body.name).trim() } : {}),
+      ...(body.sprintStartDate !== undefined
+        ? { sprintStartDate: body.sprintStartDate ? new Date(body.sprintStartDate) : null }
+        : {}),
+    },
+  });
   return NextResponse.json(person);
 }
 

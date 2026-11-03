@@ -14,6 +14,8 @@ model Settings {
   programStartDate DateTime?
   /// "kg" or "lbs" — display only, weights are always stored in kg.
   weightUnit       String    @default("kg")
+  /// "cm" or "in" — display only, waist is always stored in cm.
+  waistUnit        String    @default("cm")
 }
 
 /// A household member — tracked separately for weight and individual
@@ -26,10 +28,45 @@ model Person {
   /// someone to attribute pre-existing data to.
   isDefault   Boolean              @default(false)
   order       Int                  @default(0)
+  /// When this person's current habit-tracking sprint began (e.g. an
+  /// 8-week challenge) — null until they start one from the Sprint page.
+  sprintStartDate DateTime?
   createdAt   DateTime             @default(now())
   weightLogs  WeightLog[]
+  waistLogs   WaistLog[]
+  habitLogs   HabitLog[]
   exercises   Exercise[]
   workouts    WorkoutParticipant[]
+}
+
+/// One row per person per calendar day — the "4 out of 5" daily scorecard
+/// from a habit-change plan (trained, protein, dinner cutoff, no
+/// unplanned takeout, enough sleep). Independent of the workout program
+/// above; this tracks daily discipline, not a specific exercise routine.
+model HabitLog {
+  id         String   @id @default(cuid())
+  personId   String
+  person     Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  date       DateTime @default(now())
+  trained    Boolean  @default(false)
+  protein    Boolean  @default(false)
+  dinnerBy7  Boolean  @default(false)
+  noTakeout  Boolean  @default(false)
+  sleptWell  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
+
+/// Weekly (or whenever) waist measurement + a "took my photo" tick —
+/// the plan's weekly check-in. Weight for the same check-in reuses the
+/// existing WeightLog instead of duplicating it here.
+model WaistLog {
+  id         String   @id @default(cuid())
+  personId   String
+  person     Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  date       DateTime @default(now())
+  waistCm    Float
+  photoTaken Boolean  @default(false)
+  createdAt  DateTime @default(now())
 }
 
 model WeightLog {

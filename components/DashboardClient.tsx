@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import type { Settings, WaterLog, SleepLog, WorkoutLog, Exercise, Person, WeightLog } from "@prisma/client";
+import type { Settings, WaterLog, SleepLog, WorkoutLog, Exercise, Person, WeightLog, HabitLog } from "@prisma/client";
 import type { DayPlan } from "@/lib/program";
 import {
   Bar,
@@ -34,6 +34,7 @@ interface Props {
   weeklyPlan: DayPlan;
   people: Person[];
   weightLogs: WeightLog[];
+  habitLogs: HabitLog[];
 }
 
 const PLAN_COPY: Record<DayPlan["type"], string> = {
@@ -44,6 +45,21 @@ const PLAN_COPY: Record<DayPlan["type"], string> = {
 };
 
 const PERSON_COLORS = ["#3b82f6", "#f97316", "#10b981", "#ec4899", "#8b5cf6", "#eab308"];
+
+type HabitKey = "trained" | "protein" | "dinnerBy7" | "noTakeout" | "sleptWell";
+
+const HABIT_FIELDS: { key: HabitKey; label: string }[] = [
+  { key: "trained", label: "Trained / walked" },
+  { key: "protein", label: "Protein every meal" },
+  { key: "dinnerBy7", label: "Dinner by 7" },
+  { key: "noTakeout", label: "No unplanned takeout" },
+  { key: "sleptWell", label: "7+ hrs sleep" },
+];
+
+function habitScore(log: HabitLog | undefined): number {
+  if (!log) return 0;
+  return HABIT_FIELDS.reduce((n, f) => n + (log[f.key] ? 1 : 0), 0);
+}
 
 export function DashboardClient({
   settings,
@@ -56,6 +72,7 @@ export function DashboardClient({
   weeklyPlan,
   people,
   weightLogs,
+  habitLogs,
 }: Props) {
   const router = useRouter();
   const [waterGoal, setWaterGoal] = useState(settings.waterGoalMl);
@@ -125,6 +142,13 @@ export function DashboardClient({
     }
     return map;
   }, [weightLogs]);
+
+  const todayKey = dayKey(new Date());
+  const yesterdayKey = dayKey(new Date(Date.now() - 86_400_000));
+  const todayHabit = habitLogs.find((h) => h.personId === selectedPersonId && dayKey(h.date) === todayKey);
+  const yesterdayHabit = habitLogs.find((h) => h.personId === selectedPersonId && dayKey(h.date) === yesterdayKey);
+  const todayScore = habitScore(todayHabit);
+  const showMissTwiceWarning = habitScore(yesterdayHabit) < 4 && todayScore < 4;
 
   async function addWater(amountMl: number) {
     setBusy(true);
@@ -203,6 +227,21 @@ export function DashboardClient({
         body: JSON.stringify({ personId: selectedPersonId, weightKg: displayToKg(value, weightUnit) }),
       });
       setWeightInput("");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleHabit(key: HabitKey) {
+    if (!selectedPersonId) return;
+    setBusy(true);
+    try {
+      await fetch("/api/habits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ personId: selectedPersonId, [key]: !(todayHabit?.[key] ?? false) }),
+      });
       router.refresh();
     } finally {
       setBusy(false);
@@ -343,6 +382,43 @@ export function DashboardClient({
               onBlur={saveSleepGoal}
             />
           </div>
+        </div>
+      </div>
+
+      {/* Today's Habits */}
+      <div className="card">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="label">
+            ✅ Today's habits
+            {people.length > 1 && people.find((p) => p.id === selectedPersonId)
+              ? ` — ${people.find((p) => p.id === selectedPersonId)!.name}`
+              : ""}
+          </p>
+          <span className="text-xs text-slate-500">{todayScore}/5</span>
+        </div>
+        {people.length > 1 && (
+          <p className="mt-1 text-xs text-slate-500">Switch person using the selector in the Weight card below.</p>
+        )}
+        {showMissTwiceWarning && (
+          <p className="mt-1 rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+            ⚠️ Yesterday was a partial day — never miss twice. Get today to 4/5.
+          </p>
+        )}
+        <div className="mt-2 flex flex-wrap gap-2">
+          {HABIT_FIELDS.map((f) => {
+            const checked = Boolean(todayHabit?.[f.key]);
+            return (
+              <button
+                key={f.key}
+                className={checked ? "btn-primary" : "btn-secondary"}
+                disabled={busy}
+                onClick={() => toggleHabit(f.key)}
+              >
+                {checked ? "✓ " : ""}
+                {f.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
