@@ -277,6 +277,17 @@ export function DashboardClient({
     }
   }
 
+  async function restartProgram() {
+    if (
+      !confirm(
+        "Restart the program at Day 1 today? This only resets which phase/day you're on — all your logged workouts, water, sleep, weight, and habits stay exactly as they are."
+      )
+    ) {
+      return;
+    }
+    await startProgramToday();
+  }
+
   const waterPct = Math.min(100, Math.round((todayWaterMl / Math.max(1, waterGoal)) * 100));
 
   return (
@@ -307,14 +318,19 @@ export function DashboardClient({
           )}
         </div>
         {settings.programStartDate ? (
-          <Link
-            href={weeklyPlan.type === "A" || weeklyPlan.type === "B" ? `/workout/new?type=${weeklyPlan.type}` : "/workout/new"}
-            className="btn-primary"
-          >
-            {weeklyPlan.type === "A" || weeklyPlan.type === "B"
-              ? `Log ${PLAN_COPY[weeklyPlan.type]} →`
-              : "Log a workout anyway →"}
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href={weeklyPlan.type === "A" || weeklyPlan.type === "B" ? `/workout/new?type=${weeklyPlan.type}` : "/workout/new"}
+              className="btn-primary"
+            >
+              {weeklyPlan.type === "A" || weeklyPlan.type === "B"
+                ? `Log ${PLAN_COPY[weeklyPlan.type]} →`
+                : "Log a workout anyway →"}
+            </Link>
+            <button className="btn-secondary text-xs" onClick={restartProgram} disabled={busy}>
+              Restart (Day 1 today)
+            </button>
+          </div>
         ) : (
           <button className="btn-primary" onClick={startProgramToday} disabled={busy}>
             Start program today
