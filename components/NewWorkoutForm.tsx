@@ -62,6 +62,14 @@ export function NewWorkoutForm({
     if (t !== type) setRounds(t === "MIN" ? 1 : phaseRoundsDefault);
   }
 
+  function reset() {
+    setType(defaultType);
+    setDate(dayKey(new Date()));
+    setRounds(defaultRounds);
+    setParticipantIds(defaultPersonId ? [defaultPersonId] : people[0] ? [people[0].id] : []);
+    setError(null);
+  }
+
   async function start() {
     if (participantIds.length === 0) {
       setError("Pick at least one person.");
@@ -172,9 +180,14 @@ export function NewWorkoutForm({
 
       {error && <p className="text-sm text-red-500">{error}</p>}
 
-      <button className="btn-primary" onClick={start} disabled={saving}>
-        {saving ? "Starting…" : "Start workout"}
-      </button>
+      <div className="flex gap-2">
+        <button className="btn-primary" onClick={start} disabled={saving}>
+          {saving ? "Starting…" : "Start workout"}
+        </button>
+        <button className="btn-secondary" onClick={reset} disabled={saving}>
+          Reset
+        </button>
+      </div>
     </div>
   );
 }
