@@ -10,6 +10,9 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
   if (body.name !== undefined && !String(body.name).trim()) {
     return NextResponse.json({ error: "name can't be blank" }, { status: 400 });
   }
+  if (body.heightCm !== undefined && body.heightCm !== null && !(Number(body.heightCm) > 0)) {
+    return NextResponse.json({ error: "heightCm must be a positive number" }, { status: 400 });
+  }
 
   const person = await prisma.person.update({
     where: { id },
@@ -17,6 +20,9 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
       ...(body.name !== undefined ? { name: String(body.name).trim() } : {}),
       ...(body.sprintStartDate !== undefined
         ? { sprintStartDate: body.sprintStartDate ? new Date(body.sprintStartDate) : null }
+        : {}),
+      ...(body.heightCm !== undefined
+        ? { heightCm: body.heightCm === null ? null : Number(body.heightCm) }
         : {}),
     },
   });

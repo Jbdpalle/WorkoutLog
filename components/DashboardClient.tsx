@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import type { Settings, WaterLog, SleepLog, WorkoutLog, Exercise, Person, WeightLog, HabitLog } from "@prisma/client";
+import type { Settings, WaterLog, SleepLog, WorkoutLog, Exercise, Person, WeightLog, HabitLog, FoodLog } from "@prisma/client";
+import { MEAL_SLOTS, MEAL_SLOT_LABELS, PRESET_FOODS, calorieNote, type MealSlot } from "@/lib/food";
 import type { DayPlan } from "@/lib/program";
 import {
   Bar,
@@ -20,6 +21,7 @@ import {
 } from "recharts";
 import { dayKey, firstNumber, lastNDayKeys, shortLabel } from "@/lib/dates";
 import { displayToKg, kgToDisplay, type WeightUnit } from "@/lib/weight";
+import { calcBmi, bmiCategory } from "@/lib/bmi";
 
 type WorkoutWithExercises = WorkoutLog & { exercises: Exercise[] };
 
@@ -35,6 +37,7 @@ interface Props {
   people: Person[];
   weightLogs: WeightLog[];
   habitLogs: HabitLog[];
+  foodLogs: FoodLog[];
 }
 
 const PLAN_COPY: Record<DayPlan["type"], string> = {
@@ -73,6 +76,7 @@ export function DashboardClient({
   people,
   weightLogs,
   habitLogs,
+  foodLogs,
 }: Props) {
   const router = useRouter();
   const [waterGoal, setWaterGoal] = useState(settings.waterGoalMl);
@@ -149,6 +153,42 @@ export function DashboardClient({
   const yesterdayHabit = habitLogs.find((h) => h.personId === selectedPersonId && dayKey(h.date) === yesterdayKey);
   const todayScore = habitScore(todayHabit);
   const showMissTwiceWarning = habitScore(yesterdayHabit) < 4 && todayScore < 4;
+
+  const [mealSlot, setMealSlot] = useState<MealSlot>("breakfast");
+  const [foodMode, setFoodMode] = useState<"preset" | "custom">("preset");
+  const [presetChoice, setPresetChoice] = useState(PRESET_FOODS.breakfast[0]?.name ?? "");
+  const [customName, setCustomName] = useState("");
+  const [customCalories, setCustomCalories] = useState("");
+
+  const todayFoodLogs = useMemo(
+    () => foodLogs.filter((f) => f.personId === selectedPersonId && dayKey(f.date) === todayKey),
+    [foodLogs, selectedPersonId, todayKey]
+  );
+  const todayCalories = todayFoodLogs.reduce((sum, f) => sum + (f.calories ?? 0), 0);
+
+  async function logFood() {
+    if (!selectedPersonId) return;
+    const isCustom = foodMode === "custom";
+    const name = isCustom ? customName.trim() : presetChoice;
+    if (!name) return;
+    const preset = PRESET_FOODS[mealSlot].find((p) => p.name === presetChoice);
+    const calories = isCustom
+      ? customCalories.trim() === "" ? null : Number(customCalories)
+      : preset?.calories ?? null;
+    setBusy(true);
+    try {
+      await fetch("/api/food", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ personId: selectedPersonId, mealSlot, name, calories, isCustom }),
+      });
+      setCustomName("");
+      setCustomCalories("");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function addWater(amountMl: number) {
     setBusy(true);
@@ -487,6 +527,117 @@ export function DashboardClient({
               day: "numeric",
             })}
           </p>
+        )}
+        {(() => {
+          const person = people.find((p) => p.id === selectedPersonId);
+          const latest = latestWeightByPerson.get(selectedPersonId);
+          if (!person?.heightCm || !latest) return null;
+          const bmi = calcBmi(latest.weightKg, person.heightCm);
+          return (
+            <p className="mt-1 text-xs text-slate-500">
+              BMI: {bmi.toFixed(1)} ({bmiCategory(bmi)}) — a rough proxy, not body fat %
+            </p>
+          );
+        })()}
+        {!people.find((p) => p.id === selectedPersonId)?.heightCm && (
+          <p className="mt-1 text-xs text-slate-400">
+            Add a height on the People page to see BMI here.
+          </p>
+        )}
+      </div>
+
+      {/* Food */}
+      <div className="card">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="label">🍽️ Food</p>
+          <span className="text-xs text-slate-500">{todayCalories} kcal today</span>
+        </div>
+
+        <div className="mt-2 flex flex-wrap gap-2">
+          <select
+            className="input w-auto"
+            value={mealSlot}
+            onChange={(e) => {
+              const slot = e.target.value as MealSlot;
+              setMealSlot(slot);
+              setPresetChoice(PRESET_FOODS[slot][0]?.name ?? "");
+            }}
+          >
+            {MEAL_SLOTS.map((s) => (
+              <option key={s} value={s}>
+                {MEAL_SLOT_LABELS[s]}
+              </option>
+            ))}
+          </select>
+          <div className="flex gap-1 text-xs">
+            <button
+              className={foodMode === "preset" ? "btn-primary px-2 py-1" : "btn-secondary px-2 py-1"}
+              onClick={() => setFoodMode("preset")}
+            >
+              From Playbook
+            </button>
+            <button
+              className={foodMode === "custom" ? "btn-primary px-2 py-1" : "btn-secondary px-2 py-1"}
+              onClick={() => setFoodMode("custom")}
+            >
+              Something else
+            </button>
+          </div>
+        </div>
+
+        {foodMode === "preset" ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <select
+              className="input"
+              value={presetChoice}
+              onChange={(e) => setPresetChoice(e.target.value)}
+            >
+              {PRESET_FOODS[mealSlot].map((f) => (
+                <option key={f.name} value={f.name}>
+                  {f.name} (~{f.calories} kcal)
+                </option>
+              ))}
+            </select>
+            <button className="btn-primary" disabled={busy} onClick={logFood}>
+              Log
+            </button>
+          </div>
+        ) : (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <input
+              className="input"
+              placeholder="What did you eat?"
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+            />
+            <input
+              type="number"
+              className="input w-28"
+              placeholder="kcal (optional)"
+              value={customCalories}
+              onChange={(e) => setCustomCalories(e.target.value)}
+            />
+            <button className="btn-primary" disabled={busy || !customName.trim()} onClick={logFood}>
+              Log
+            </button>
+          </div>
+        )}
+
+        <p className="mt-2 text-xs text-slate-400">
+          {foodMode === "preset" ? calorieNote() : "Calories here are only whatever you estimate yourself — there's no food database behind this app."}
+        </p>
+
+        {todayFoodLogs.length > 0 && (
+          <ul className="mt-2 flex flex-col gap-1 text-xs text-slate-500">
+            {todayFoodLogs.map((f) => (
+              <li key={f.id} className="flex justify-between gap-2">
+                <span>
+                  {MEAL_SLOT_LABELS[f.mealSlot as MealSlot] ?? f.mealSlot} — {f.name}
+                </span>
+                <span>{f.calories != null ? `~${f.calories} kcal` : "—"}</span>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 

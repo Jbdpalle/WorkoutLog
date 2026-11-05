@@ -31,12 +31,31 @@ model Person {
   /// When this person's current habit-tracking sprint began (e.g. an
   /// 8-week challenge) — null until they start one from the Sprint page.
   sprintStartDate DateTime?
+  /// For BMI only — null until entered once on the People page.
+  heightCm    Float?
   createdAt   DateTime             @default(now())
   weightLogs  WeightLog[]
   waistLogs   WaistLog[]
   habitLogs   HabitLog[]
+  foodLogs    FoodLog[]
   exercises   Exercise[]
   workouts    WorkoutParticipant[]
+}
+
+/// One food/meal entry. Either picked from the Playbook's preset list
+/// (calories auto-filled from lib/food.ts) or typed in free-hand, in which
+/// case calories are whatever the person optionally estimates themselves —
+/// there's no nutrition database behind this app to look foods up in.
+model FoodLog {
+  id        String   @id @default(cuid())
+  personId  String
+  person    Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  date      DateTime @default(now())
+  mealSlot  String
+  name      String
+  calories  Int?
+  isCustom  Boolean  @default(false)
+  createdAt DateTime @default(now())
 }
 
 /// One row per person per calendar day — the "4 out of 5" daily scorecard

@@ -35,6 +35,16 @@ skipping rope, 3 sessions/week).
   a "took my photo" tick, and a waist trend chart), and a Playbook tab with
   the meal plan, safe takeout orders, and discipline rules to fall back on.
   Per-person like everything else above.
+- **Food** — a card on the Dashboard to log what you ate: pick a meal slot
+  (breakfast, morning snack, main meal, afternoon snack, dinner, ~10pm) and
+  either choose one of the Playbook's proposed meals (calories auto-filled
+  from an estimate — see "Where the food calorie estimates came from" below)
+  or type in anything else with your own optional calorie guess. Today's
+  total shows on the card. Also a BMI figure next to Weight, once you've
+  entered a height for that person on the People page.
+- **Journey** — a day-by-day timeline (last 90 days, only days with
+  something logged) showing weight, BMI, waist, a photo marker, water, and
+  click-to-expand Food and Training detail for each day. Per-person.
 
 ## Stack & why
 
@@ -105,6 +115,15 @@ Day 1, and start logging.
   confirmed the waist entry persisted correctly via the API and the weight
   portion flowed through to the existing Dashboard weight card and History
   tab, since it reuses that same endpoint rather than duplicating it.
+- For Food/Journey/BMI: set a height on the People page and confirmed BMI
+  appeared on the Dashboard weight card with the right value and category;
+  logged a Playbook preset meal and confirmed the auto-filled calories and
+  the "today" total updated; logged a custom food with a manual calorie
+  guess and confirmed it added to the same total; opened the Journey page
+  and confirmed the day showed the right weight/BMI/calories, and that the
+  Food and Training "expand" buttons toggled the right detail rows; all
+  against a real local Postgres instance via a real browser, test entries
+  deleted afterward.
 
 ## Your data / backup
 
@@ -288,6 +307,38 @@ A few judgment calls, all easy to revisit:
    means hitting that button again.
 4. **Waist defaults to cm** (toggle to inches), same pattern as weight
    defaulting to kg.
+
+## Calls I made building Food, Journey, and BMI
+
+1. **Custom food calories are whatever you type, or nothing.** There's no
+   nutrition database or API wired into this app, so I can't look up
+   calories for arbitrary food you type in — only the Playbook's own preset
+   meals have an estimate attached (and those are estimates for the
+   ingredients described, not measured values; see below). For anything
+   else, there's an optional manual calorie field you can fill in yourself,
+   or leave blank. If you'd rather have real auto-calculated calories for
+   any food, that needs a nutrition API (e.g. USDA FoodData Central or
+   Edamam) with its own API key — happy to wire one up if you want it, just
+   say so.
+2. **Where the food calorie estimates came from**: I estimated them myself
+   from the ingredients in each Playbook meal (e.g. a 3-egg omelette + 1
+   roti ≈ 380 kcal) using standard, widely-known calorie figures for common
+   foods. These are reasonable ballpark numbers, not lab-measured values —
+   treat them as approximate, the same caveat the Playbook already uses for
+   its protein figures.
+3. **BMI, not body fat %** — per your call. It's weight(kg) ÷ height(m)²,
+   shown with the standard WHO categories (underweight/normal/overweight/
+   obese). It only appears once you've entered a height for that person on
+   the People page; it's a rough proxy for body composition, not an actual
+   body-fat measurement.
+4. **Journey shows the last 90 days, only days with something logged** —
+   rather than one row per day, which would mostly be empty rows for most
+   people. If you want a longer window or a calendar-style view instead,
+   that's a reasonable follow-up.
+5. **Water on the Journey page is the whole household's total for that
+   day**, not per-person — consistent with how Water already works
+   everywhere else in the app (it was never split by person, even after
+   the multi-person update).
 
 ## A bug I found and fixed while building the rounds feature
 

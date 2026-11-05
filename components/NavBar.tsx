@@ -7,6 +7,7 @@ const links = [
   { href: "/", label: "Dashboard" },
   { href: "/workout/new", label: "Log Workout" },
   { href: "/sprint", label: "Sprint" },
+  { href: "/journey", label: "Journey" },
   { href: "/history", label: "History" },
   { href: "/people", label: "People" },
 ];
