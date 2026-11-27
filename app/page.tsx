@@ -23,27 +23,24 @@ function startOfDay(d: Date) {
 export default async function DashboardPage() {
   const settings = await getSettings();
 
+  const today = startOfDay(new Date());
+
   const since = new Date();
   since.setDate(since.getDate() - 13); // 14-day window including today
   const sinceStart = startOfDay(since);
 
-  const [waterLogs, sleepLogs, recentWorkouts, people, weightLogs, habitLogs, foodLogs] = await Promise.all([
-    prisma.waterLog.findMany({
-      where: { date: { gte: sinceStart } },
-      orderBy: { date: "asc" },
-    }),
-    prisma.sleepLog.findMany({
-      where: { date: { gte: sinceStart } },
-      orderBy: { date: "asc" },
-    }),
-    prisma.workoutLog.findMany({
-      orderBy: { date: "desc" },
-      take: 20,
-      include: { exercises: { orderBy: [{ round: "asc" }, { order: "asc" }] } },
-    }),
+  // Weight/BMI's "last recorded" needs the latest entry regardless of how
+  // long ago it was, not just a recent window — otherwise someone who
+  // hasn't logged in a couple weeks would wrongly see "nothing recorded".
+  const weightSince = new Date();
+  weightSince.setDate(weightSince.getDate() - 89);
+
+  const [waterTodayLogs, sleepTodayLog, people, weightLogs, habitLogs, foodLogs] = await Promise.all([
+    prisma.waterLog.findMany({ where: { date: { gte: today } } }),
+    prisma.sleepLog.findFirst({ where: { date: { gte: today } } }),
     getOrCreatePeople(),
     prisma.weightLog.findMany({
-      where: { date: { gte: sinceStart } },
+      where: { date: { gte: startOfDay(weightSince) } },
       orderBy: { date: "asc" },
     }),
     prisma.habitLog.findMany({
@@ -56,14 +53,7 @@ export default async function DashboardPage() {
     }),
   ]);
 
-  const today = startOfDay(new Date());
-  const todayWaterMl = waterLogs
-    .filter((w) => startOfDay(w.date).getTime() === today.getTime())
-    .reduce((sum, w) => sum + w.amountMl, 0);
-
-  const todaySleep = sleepLogs.find(
-    (s) => startOfDay(s.date).getTime() === today.getTime()
-  );
+  const todayWaterMl = waterTodayLogs.reduce((sum, w) => sum + w.amountMl, 0);
 
   const programInfo = getProgramDay(settings.programStartDate, new Date());
   const weeklyPlan = getWeeklyPlan(settings.programStartDate, new Date());
@@ -71,11 +61,8 @@ export default async function DashboardPage() {
   return (
     <DashboardClient
       settings={settings}
-      waterLogs={waterLogs}
-      sleepLogs={sleepLogs}
-      recentWorkouts={recentWorkouts}
       todayWaterMl={todayWaterMl}
-      todaySleep={todaySleep ?? null}
+      todaySleep={sleepTodayLog}
       programInfo={programInfo}
       weeklyPlan={weeklyPlan}
       people={people}

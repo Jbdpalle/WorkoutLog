@@ -3,33 +3,15 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import type { Settings, WaterLog, SleepLog, WorkoutLog, Exercise, Person, WeightLog, HabitLog, FoodLog } from "@prisma/client";
+import type { Settings, SleepLog, Person, WeightLog, HabitLog, FoodLog } from "@prisma/client";
 import { MEAL_SLOTS, MEAL_SLOT_LABELS, PRESET_FOODS, calorieNote, type MealSlot } from "@/lib/food";
 import type { DayPlan } from "@/lib/program";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  Legend,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { dayKey, firstNumber, lastNDayKeys, shortLabel } from "@/lib/dates";
+import { dayKey } from "@/lib/dates";
 import { displayToKg, kgToDisplay, type WeightUnit } from "@/lib/weight";
 import { calcBmi, bmiCategory } from "@/lib/bmi";
 
-type WorkoutWithExercises = WorkoutLog & { exercises: Exercise[] };
-
 interface Props {
   settings: Settings;
-  waterLogs: WaterLog[];
-  sleepLogs: SleepLog[];
-  recentWorkouts: WorkoutWithExercises[];
   todayWaterMl: number;
   todaySleep: SleepLog | null;
   programInfo: { elapsedDays: number; dayInCycle: number; cycleNumber: number; phase: { label: string; guidance?: string } };
@@ -46,8 +28,6 @@ const PLAN_COPY: Record<DayPlan["type"], string> = {
   REST: "Rest day",
   MOBILITY: "Mobility day",
 };
-
-const PERSON_COLORS = ["#3b82f6", "#f97316", "#10b981", "#ec4899", "#8b5cf6", "#eab308"];
 
 type HabitKey = "trained" | "protein" | "dinnerBy7" | "noTakeout" | "sleptWell";
 
@@ -66,9 +46,6 @@ function habitScore(log: HabitLog | undefined): number {
 
 export function DashboardClient({
   settings,
-  waterLogs,
-  sleepLogs,
-  recentWorkouts,
   todayWaterMl,
   todaySleep,
   programInfo,
@@ -88,55 +65,6 @@ export function DashboardClient({
   const [selectedPersonId, setSelectedPersonId] = useState(defaultPerson?.id ?? "");
   const [weightInput, setWeightInput] = useState("");
   const [weightUnit, setWeightUnit] = useState<WeightUnit>((settings.weightUnit as WeightUnit) ?? "kg");
-
-  const waterChartData = useMemo(() => {
-    const keys = lastNDayKeys(14);
-    const totals = new Map<string, number>();
-    for (const log of waterLogs) {
-      const k = dayKey(log.date);
-      totals.set(k, (totals.get(k) ?? 0) + log.amountMl);
-    }
-    return keys.map((k) => ({ day: shortLabel(k), ml: totals.get(k) ?? 0 }));
-  }, [waterLogs]);
-
-  const sleepChartData = useMemo(() => {
-    const keys = lastNDayKeys(14);
-    const byDay = new Map<string, number>();
-    for (const log of sleepLogs) {
-      byDay.set(dayKey(log.date), log.hours);
-    }
-    return keys.map((k) => ({ day: shortLabel(k), hours: byDay.get(k) ?? 0 }));
-  }, [sleepLogs]);
-
-  const pushupTrend = useMemo(() => {
-    return [...recentWorkouts]
-      .reverse()
-      .map((w) => {
-        // Round 1's Push-ups (for the selected person) as the trend line's value.
-        const pushups = w.exercises.find(
-          (e) => e.name === "Push-ups" && e.round === 1 && e.personId === selectedPersonId
-        );
-        const reps = firstNumber(pushups?.actualReps) ?? firstNumber(pushups?.targetReps);
-        return {
-          day: shortLabel(dayKey(w.date)),
-          reps: reps ?? 0,
-        };
-      })
-      .filter((d) => d.reps > 0);
-  }, [recentWorkouts, selectedPersonId]);
-
-  const weightChartData = useMemo(() => {
-    const days = lastNDayKeys(30);
-    const byDay = new Map<string, Record<string, number>>();
-    for (const log of weightLogs) {
-      const person = people.find((p) => p.id === log.personId);
-      if (!person) continue;
-      const k = dayKey(log.date);
-      if (!byDay.has(k)) byDay.set(k, {});
-      byDay.get(k)![person.name] = Number(kgToDisplay(log.weightKg, weightUnit).toFixed(1));
-    }
-    return days.map((k) => ({ day: shortLabel(k), ...(byDay.get(k) ?? {}) }));
-  }, [weightLogs, people, weightUnit]);
 
   const latestWeightByPerson = useMemo(() => {
     const map = new Map<string, WeightLog>();
@@ -641,86 +569,13 @@ export function DashboardClient({
         )}
       </div>
 
-      {/* Charts */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="card">
-          <p className="label mb-2">Water — last 14 days</p>
-          <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={waterChartData}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-              <XAxis dataKey="day" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} width={40} />
-              <Tooltip />
-              <ReferenceLine y={waterGoal} stroke="#3b82f6" strokeDasharray="4 4" />
-              <Bar dataKey="ml" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="card">
-          <p className="label mb-2">Sleep — last 14 days</p>
-          <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={sleepChartData}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-              <XAxis dataKey="day" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} width={30} />
-              <Tooltip />
-              <ReferenceLine y={sleepGoal} stroke="#8b5cf6" strokeDasharray="4 4" />
-              <Bar dataKey="hours" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="card sm:col-span-2">
-          <p className="label mb-2">Weight — last 30 days</p>
-          {weightLogs.length > 0 ? (
-            <ResponsiveContainer width="100%" height={200}>
-              <LineChart data={weightChartData}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                <XAxis dataKey="day" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} width={40} domain={["auto", "auto"]} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                {people.map((p, i) => (
-                  <Line
-                    key={p.id}
-                    type="monotone"
-                    dataKey={p.name}
-                    stroke={PERSON_COLORS[i % PERSON_COLORS.length]}
-                    strokeWidth={2}
-                    connectNulls
-                    dot
-                  />
-                ))}
-              </LineChart>
-            </ResponsiveContainer>
-          ) : (
-            <p className="py-8 text-center text-sm text-slate-400">Log a weight entry to see the trend here.</p>
-          )}
-        </div>
-
-        <div className="card sm:col-span-2">
-          <p className="label mb-2">
-            Push-up trend{people.find((p) => p.id === selectedPersonId) ? ` — ${people.find((p) => p.id === selectedPersonId)!.name}` : ""}
-            {" — "}last {pushupTrend.length || 0} workouts
-          </p>
-          {pushupTrend.length > 1 ? (
-            <ResponsiveContainer width="100%" height={180}>
-              <LineChart data={pushupTrend}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                <XAxis dataKey="day" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} width={30} />
-                <Tooltip />
-                <Line type="monotone" dataKey="reps" stroke="#f97316" strokeWidth={2} dot />
-              </LineChart>
-            </ResponsiveContainer>
-          ) : (
-            <p className="py-8 text-center text-sm text-slate-400">
-              Log a couple of workouts to see your push-up trend here.
-            </p>
-          )}
-        </div>
-      </div>
+      <p className="text-center text-xs text-slate-400">
+        Looking for your Water, Sleep, Weight, or Push-up trend charts? They've moved to{" "}
+        <Link href="/history" className="underline">
+          History
+        </Link>
+        , alongside the rest of that data.
+      </p>
     </div>
   );
 }

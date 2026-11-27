@@ -35,6 +35,8 @@ export default async function HistoryPage() {
       weightLogs={weightLogs}
       people={people}
       weightUnit={(settings.weightUnit as "kg" | "lbs") ?? "kg"}
+      waterGoalMl={settings.waterGoalMl}
+      sleepGoalHrs={settings.sleepGoalHrs}
     />
   );
 }

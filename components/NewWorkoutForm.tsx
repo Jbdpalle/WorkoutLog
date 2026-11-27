@@ -114,7 +114,7 @@ export function NewWorkoutForm({
       <div className="card flex flex-col gap-4">
         <div>
           <label className="label">Workout</label>
-          <div className="flex gap-2">
+          <div className="grid grid-cols-2 gap-2">
             {(Object.keys(TYPE_LABELS) as WorkoutType[]).map((t) => (
               <button
                 key={t}

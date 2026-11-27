@@ -4,10 +4,10 @@ A simple, editable dashboard for tracking water intake, sleep, and workouts —
 built around "The Progressive Full-Body System" (kettlebell + bodyweight +
 skipping rope, 3 sessions/week).
 
-- **Dashboard** — today's water/sleep quick-log, editable daily goals,
-  progress charts (water & sleep last 14 days, push-up trend across recent
-  workouts), and today's plan straight from your notes' weekly rotation
-  (e.g. "Today (Wednesday) — Workout B", or a rest/mobility day).
+- **Dashboard** — today's quick-log for water, sleep, habits, weight, and
+  food, editable daily goals, and today's plan straight from your notes'
+  weekly rotation (e.g. "Today (Wednesday) — Workout B", or a rest/mobility
+  day). Kept deliberately short — the trend charts live on History now.
 - **Log a workout** — pick Workout A (Strength), Workout B (Athletic), a
   Minimum Day, or **Kettlebell** (9 exercises — rows, swings, goblet squat,
   deadlift, clean and press, bicep curls, tricep extension, chest pulls,
@@ -21,7 +21,9 @@ skipping rope, 3 sessions/week).
   everything.
 - **History** — browse every past workout, water, sleep, and weight entry;
   click any workout to see its full round-by-round breakdown, edit any
-  round, or delete the whole entry.
+  round, or delete the whole entry. Each tab now also carries its trend
+  chart: Water and Sleep (last 14 days, with your goal line), Weight (last
+  30 days, one line per person), and a push-up trend on the Workouts tab.
 - **Weight** — log it from the dashboard (kg or lbs, your pick), see a
   trend chart, and a History tab for every entry.
 - **People** — add your family (or anyone) from the People page. Weight and
@@ -155,6 +157,25 @@ Day 1, and start logging.
   yet" doesn't look like "broken". Verified visually: screenshotted the
   Weight card's Log button in both its disabled (empty input) and enabled
   (value typed) states and confirmed they're now unmistakably different.
+- Three more changes from the same UI/UX pass:
+  1. **Workout-type picker is now a 2×2 grid** instead of one cramped row —
+     on a narrow phone, "A — Strength" / "B — Athletic" used to wrap onto
+     uneven two-line buttons; verified via screenshot that every label now
+     fits on one line.
+  2. **Nav bar now shows a fade at whichever edge has more to scroll to**
+     (right edge by default, switches to the left edge once scrolled to
+     the end, disappears entirely if nothing's cut off) — otherwise there
+     was no hint the nav scrolls at all on a phone. Verified by scrolling
+     the nav programmatically and confirming the fade swapped sides.
+  3. **Moved the Dashboard's Water/Sleep/Weight/Push-up charts to their
+     matching History tabs** (Water chart on the Water tab, etc.), so the
+     Dashboard — the page meant for quick daily logging — is noticeably
+     shorter on mobile instead of a long scroll past four charts to get to
+     the Food card. Verified: Dashboard's mobile page height dropped from
+     ~2340px to ~1600px, and each History tab's chart renders with real
+     data (confirmed the Weight tab's multi-person line chart and the
+     Workouts tab's push-up trend both still plot correctly from the exact
+     same underlying data, just relocated).
 
 ## Your data / backup
 
