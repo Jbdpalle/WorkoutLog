@@ -147,6 +147,14 @@ Day 1, and start logging.
   (previously the grid was hover-only, which doesn't work on a touchscreen
   at all), and gave the Kettlebell workout type a proper "Kettlebell"
   label on its detail page instead of the bare type code.
+- Fixed disabled-button contrast: a disabled primary button (Log weight,
+  Save check-in, etc.) used to just render its normal bold color at 50%
+  opacity, which still reads as "a real button" with legible white text —
+  not obviously inactive. Disabled buttons now get an explicit flat,
+  low-contrast look (pale background, faint text) instead, so "not ready
+  yet" doesn't look like "broken". Verified visually: screenshotted the
+  Weight card's Log button in both its disabled (empty input) and enabled
+  (value typed) states and confirmed they're now unmistakably different.
 
 ## Your data / backup
 
