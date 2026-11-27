@@ -84,7 +84,7 @@ export function NewWorkoutForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           workoutType: type,
-          phaseLabel: type === "MIN" ? "Minimum Day" : phaseLabel,
+          phaseLabel: type === "MIN" ? "Minimum Day" : type === "KB" ? "Kettlebell" : phaseLabel,
           programDay,
           rounds,
           date,

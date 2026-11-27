@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Person, HabitLog, WaistLog, WeightLog } from "@prisma/client";
+import type { Person, HabitLog, WaistLog, WeightLog, WorkoutLog, Exercise, WorkoutParticipant } from "@prisma/client";
 import {
   CartesianGrid,
   Line,
@@ -18,6 +18,8 @@ import { kgToDisplay, displayToKg, type WeightUnit } from "@/lib/weight";
 
 type Tab = "weeks" | "checkin" | "playbook";
 
+type WorkoutWithDetail = WorkoutLog & { exercises: Exercise[]; participants: WorkoutParticipant[] };
+
 interface Props {
   people: Person[];
   weightUnit: WeightUnit;
@@ -25,6 +27,7 @@ interface Props {
   habitLogs: HabitLog[];
   waistLogs: WaistLog[];
   weightLogs: WeightLog[];
+  workouts: WorkoutWithDetail[];
 }
 
 const HABIT_FIELDS: { key: keyof HabitLog; label: string }[] = [
@@ -42,12 +45,13 @@ function score(log: HabitLog | undefined): number {
 
 const SPRINT_LENGTH_DAYS = 56;
 
-export function SprintClient({ people, weightUnit, waistUnit, habitLogs, waistLogs, weightLogs }: Props) {
+export function SprintClient({ people, weightUnit, waistUnit, habitLogs, waistLogs, weightLogs, workouts }: Props) {
   const router = useRouter();
   const defaultPerson = people.find((p) => p.isDefault) ?? people[0];
   const [personId, setPersonId] = useState(defaultPerson?.id ?? "");
   const [tab, setTab] = useState<Tab>("weeks");
   const [busy, setBusy] = useState(false);
+  const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
 
   const [waistInput, setWaistInput] = useState("");
   const [weightInput, setWeightInput] = useState("");
@@ -65,6 +69,26 @@ export function SprintClient({ people, weightUnit, waistUnit, habitLogs, waistLo
     }
     return map;
   }, [habitLogs, personId]);
+
+  const habitByDay = useMemo(() => {
+    const map = new Map<string, HabitLog>();
+    for (const log of habitLogs) {
+      if (log.personId !== personId) continue;
+      map.set(dayKey(log.date), log);
+    }
+    return map;
+  }, [habitLogs, personId]);
+
+  const workoutsByDay = useMemo(() => {
+    const map = new Map<string, WorkoutWithDetail[]>();
+    for (const w of workouts) {
+      if (!w.participants.some((p) => p.personId === personId)) continue;
+      const k = dayKey(w.date);
+      if (!map.has(k)) map.set(k, []);
+      map.get(k)!.push(w);
+    }
+    return map;
+  }, [workouts, personId]);
 
   const streak = useMemo(() => {
     const today = startOfDay(new Date());
@@ -246,12 +270,17 @@ export function SprintClient({ people, weightUnit, waistUnit, habitLogs, waistLo
               <div className="card">
                 <div className="grid grid-cols-7 gap-1.5">
                   {sprintDays.map((d) => (
-                    <div
+                    <button
                       key={d.dateKey}
+                      type="button"
+                      disabled={d.isFuture}
                       title={`Day ${d.dayNumber} — ${d.date.toLocaleDateString()}${d.score !== null ? ` — ${d.score}/5` : ""}`}
+                      onClick={() => setSelectedDayKey((prev) => (prev === d.dateKey ? null : d.dateKey))}
                       className={[
                         "flex aspect-square items-center justify-center rounded text-[10px] font-medium",
+                        d.isFuture ? "cursor-default" : "cursor-pointer",
                         d.isToday ? "ring-2 ring-slate-900 dark:ring-slate-100" : "",
+                        selectedDayKey === d.dateKey ? "ring-2 ring-blue-500" : "",
                         d.isFuture
                           ? "bg-slate-50 text-slate-300 dark:bg-slate-900 dark:text-slate-700"
                           : d.score! >= 4
@@ -262,7 +291,7 @@ export function SprintClient({ people, weightUnit, waistUnit, habitLogs, waistLo
                       ].join(" ")}
                     >
                       {d.dayNumber}
-                    </div>
+                    </button>
                   ))}
                 </div>
                 <div className="mt-3 flex gap-4 text-xs text-slate-500">
@@ -271,7 +300,77 @@ export function SprintClient({ people, weightUnit, waistUnit, habitLogs, waistLo
                   <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-slate-200 dark:bg-slate-800" /> missed</span>
                   <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-slate-50 dark:bg-slate-900" /> upcoming</span>
                 </div>
+                <p className="mt-2 text-xs text-slate-400">Tap a day to see its habits and workout.</p>
               </div>
+
+              {selectedDayKey && (() => {
+                const day = sprintDays.find((d) => d.dateKey === selectedDayKey);
+                const habit = habitByDay.get(selectedDayKey);
+                const dayWorkouts = workoutsByDay.get(selectedDayKey) ?? [];
+                return (
+                  <div className="card">
+                    <div className="flex items-center justify-between">
+                      <p className="font-medium">
+                        Day {day?.dayNumber} — {day?.date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                      </p>
+                      <button className="text-xs text-slate-400" onClick={() => setSelectedDayKey(null)}>
+                        ✕ close
+                      </button>
+                    </div>
+
+                    <div className="mt-2">
+                      <p className="label">Habits ({score(habit) }/5)</p>
+                      {habit ? (
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          {HABIT_FIELDS.map((f) => (
+                            <span
+                              key={f.key}
+                              className={
+                                habit[f.key]
+                                  ? "rounded bg-emerald-100 px-2 py-0.5 text-xs text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400"
+                                  : "rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-slate-800"
+                              }
+                            >
+                              {habit[f.key] ? "✓" : "✗"} {f.label}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-slate-400">Nothing logged this day.</p>
+                      )}
+                    </div>
+
+                    <div className="mt-3">
+                      <p className="label">Workout</p>
+                      {dayWorkouts.length === 0 ? (
+                        <p className="text-sm text-slate-400">No workout logged this day.</p>
+                      ) : (
+                        dayWorkouts.map((w) => {
+                          const myExercises = w.exercises.filter((e) => e.personId === personId);
+                          return (
+                            <div key={w.id} className="mt-1">
+                              <p className="text-sm font-medium">
+                                {w.workoutType} — {w.rounds} round{w.rounds !== 1 ? "s" : ""}
+                                {w.phaseLabel ? ` · ${w.phaseLabel}` : ""}
+                              </p>
+                              {myExercises.length > 0 && (
+                                <ul className="mt-1 pl-3 text-xs text-slate-500">
+                                  {myExercises.map((e) => (
+                                    <li key={e.id}>
+                                      {e.name} (round {e.round}): {e.actualReps ?? e.targetReps ?? "—"}
+                                      {e.actualWeight ? ` @ ${e.actualWeight}` : ""}
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </>
           )}
         </div>

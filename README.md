@@ -135,6 +135,18 @@ Day 1, and start logging.
   weight field, which didn't exist before this) came back exactly as
   entered — against a real local Postgres instance via a real browser,
   test entries deleted afterward.
+- Fixed a real mobile bug found while doing a UI/UX pass: the nav bar's
+  links didn't wrap or scroll, so on a phone-width screen the whole page
+  was forced 178px wider than the viewport, leaving a dead strip on the
+  right and squeezing every page's content into a narrower column than it
+  needed to be. Confirmed via a real mobile-viewport browser test
+  (`document.documentElement.scrollWidth` matched `clientWidth` exactly
+  after the fix, versus a 568px/390px mismatch before); the nav now
+  scrolls horizontally instead of overflowing the page. Also added a
+  "Sprint day → tap to see that day's habits and workout" detail panel
+  (previously the grid was hover-only, which doesn't work on a touchscreen
+  at all), and gave the Kettlebell workout type a proper "Kettlebell"
+  label on its detail page instead of the bare type code.
 
 ## Your data / backup
 
