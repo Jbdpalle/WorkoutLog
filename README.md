@@ -51,6 +51,10 @@ skipping rope, 3 sessions/week).
 - **Journey** — a day-by-day timeline (last 90 days, only days with
   something logged) showing weight, BMI, waist, a photo marker, water, and
   click-to-expand Food and Training detail for each day. Per-person.
+- **Settings** — a light/dark/system appearance toggle (saved per-device,
+  not shared — each phone/browser can pick its own), plus the water and
+  sleep goals and the weight/waist unit, all in one place instead of
+  scattered inline edit fields on the Dashboard and Sprint pages.
 
 ## Stack & why
 
@@ -176,6 +180,15 @@ Day 1, and start logging.
      data (confirmed the Weight tab's multi-person line chart and the
      Workouts tab's push-up trend both still plot correctly from the exact
      same underlying data, just relocated).
+- For the new Settings page: confirmed clicking Dark actually sets
+  `<html class="dark">` and persists to `localStorage`, survives a page
+  reload with no flash of the wrong theme (there's a blocking script in
+  the page `<head>` that applies the stored/system theme before anything
+  paints), and that changing the water goal there immediately shows up on
+  the Dashboard's Water card with no inline editor left behind. Also
+  confirmed the Sprint check-in form's waist/weight unit labels follow
+  whatever's set in Settings now, instead of their own separate (and
+  previously non-persistent) toggle.
 
 ## Your data / backup
 
@@ -359,6 +372,18 @@ A few judgment calls, all easy to revisit:
    means hitting that button again.
 4. **Waist defaults to cm** (toggle to inches), same pattern as weight
    defaulting to kg.
+
+## A call I made building Settings
+
+**Theme (light/dark/system) is stored per-device (`localStorage`), not in
+the shared `Settings` database row.** Everything else on Settings (water
+goal, sleep goal, weight/waist unit) is shared across the whole household,
+which makes sense — there's one water goal, not one per person. Theme felt
+different: if it lived in the shared row, picking Dark on one phone would
+force Dark on everyone else's phone and browser too, which seems like the
+wrong default behavior for something this personal/cosmetic. If you'd
+rather it be a shared, app-wide setting instead, that's a quick change —
+just say so.
 
 ## Calls I made building Food, Journey, and BMI
 

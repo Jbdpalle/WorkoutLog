@@ -11,6 +11,7 @@ const links = [
   { href: "/journey", label: "Journey" },
   { href: "/history", label: "History" },
   { href: "/people", label: "People" },
+  { href: "/settings", label: "Settings" },
 ];
 
 export function NavBar() {

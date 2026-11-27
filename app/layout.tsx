@@ -28,6 +28,17 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
+      <head>
+        <script
+          // Runs before paint so the page never flashes the wrong theme.
+          // Reads the same localStorage key the Settings page's theme
+          // toggle writes to; "system" (or nothing stored yet) falls back
+          // to the OS/browser preference.
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("theme")||"system";var d=t==="dark"||(t==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var el=document.documentElement;el.classList.remove("dark","light");el.classList.add(d?"dark":"light");}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body>
         <NavBar />
         <main className="mx-auto max-w-3xl px-4 py-6">{children}</main>

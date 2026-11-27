@@ -56,15 +56,15 @@ export function DashboardClient({
   foodLogs,
 }: Props) {
   const router = useRouter();
-  const [waterGoal, setWaterGoal] = useState(settings.waterGoalMl);
-  const [sleepGoal, setSleepGoal] = useState(settings.sleepGoalHrs);
+  const waterGoal = settings.waterGoalMl;
+  const sleepGoal = settings.sleepGoalHrs;
   const [busy, setBusy] = useState(false);
   const [sleepInput, setSleepInput] = useState(todaySleep ? String(todaySleep.hours) : "");
 
   const defaultPerson = people.find((p) => p.isDefault) ?? people[0];
   const [selectedPersonId, setSelectedPersonId] = useState(defaultPerson?.id ?? "");
   const [weightInput, setWeightInput] = useState("");
-  const [weightUnit, setWeightUnit] = useState<WeightUnit>((settings.weightUnit as WeightUnit) ?? "kg");
+  const weightUnit = (settings.weightUnit as WeightUnit) ?? "kg";
 
   const latestWeightByPerson = useMemo(() => {
     const map = new Map<string, WeightLog>();
@@ -132,20 +132,6 @@ export function DashboardClient({
     }
   }
 
-  async function saveWaterGoal() {
-    setBusy(true);
-    try {
-      await fetch("/api/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ waterGoalMl: waterGoal }),
-      });
-      router.refresh();
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function saveSleep() {
     const hours = Number(sleepInput);
     if (!Number.isFinite(hours) || hours < 0) return;
@@ -164,20 +150,6 @@ export function DashboardClient({
           body: JSON.stringify({ hours }),
         });
       }
-      router.refresh();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function saveSleepGoal() {
-    setBusy(true);
-    try {
-      await fetch("/api/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sleepGoalHrs: sleepGoal }),
-      });
       router.refresh();
     } finally {
       setBusy(false);
@@ -209,21 +181,6 @@ export function DashboardClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ personId: selectedPersonId, [key]: !(todayHabit?.[key] ?? false) }),
-      });
-      router.refresh();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function saveWeightUnit(unit: WeightUnit) {
-    setWeightUnit(unit);
-    setBusy(true);
-    try {
-      await fetch("/api/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ weightUnit: unit }),
       });
       router.refresh();
     } finally {
@@ -328,16 +285,12 @@ export function DashboardClient({
               +500 ml
             </button>
           </div>
-          <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
-            <label className="text-slate-500">Daily goal (ml)</label>
-            <input
-              type="number"
-              className="input w-24 py-1"
-              value={waterGoal}
-              onChange={(e) => setWaterGoal(Number(e.target.value))}
-              onBlur={saveWaterGoal}
-            />
-          </div>
+          <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-400 dark:border-slate-800">
+            Goal: {waterGoal} ml ·{" "}
+            <Link href="/settings" className="underline">
+              change in Settings
+            </Link>
+          </p>
         </div>
 
         <div className="card">
@@ -355,17 +308,12 @@ export function DashboardClient({
               Save
             </button>
           </div>
-          <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
-            <label className="text-slate-500">Goal (hrs)</label>
-            <input
-              type="number"
-              step="0.5"
-              className="input w-20 py-1"
-              value={sleepGoal}
-              onChange={(e) => setSleepGoal(Number(e.target.value))}
-              onBlur={saveSleepGoal}
-            />
-          </div>
+          <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-400 dark:border-slate-800">
+            Goal: {sleepGoal} hrs ·{" "}
+            <Link href="/settings" className="underline">
+              change in Settings
+            </Link>
+          </p>
         </div>
       </div>
 
@@ -410,17 +358,9 @@ export function DashboardClient({
       <div className="card">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="label">⚖️ Weight</p>
-          <div className="flex gap-1 text-xs">
-            {(["kg", "lbs"] as WeightUnit[]).map((u) => (
-              <button
-                key={u}
-                className={weightUnit === u ? "btn-primary px-2 py-1" : "btn-secondary px-2 py-1"}
-                onClick={() => saveWeightUnit(u)}
-              >
-                {u}
-              </button>
-            ))}
-          </div>
+          <Link href="/settings" className="text-xs text-slate-400 underline">
+            units: {weightUnit}
+          </Link>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <select

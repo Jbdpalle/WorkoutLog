@@ -6,6 +6,15 @@
   color-scheme: light dark;
 }
 
+/* Set by the inline theme script / Settings page's theme toggle — overrides
+   the "follow the system" default above with an explicit choice. */
+html.dark {
+  color-scheme: dark;
+}
+html.light {
+  color-scheme: light;
+}
+
 body {
   @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100;
 }

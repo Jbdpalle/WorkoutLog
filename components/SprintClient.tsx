@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Person, HabitLog, WaistLog, WeightLog, WorkoutLog, Exercise, WorkoutParticipant } from "@prisma/client";
 import {
@@ -56,8 +57,6 @@ export function SprintClient({ people, weightUnit, waistUnit, habitLogs, waistLo
   const [waistInput, setWaistInput] = useState("");
   const [weightInput, setWeightInput] = useState("");
   const [photoTaken, setPhotoTaken] = useState(false);
-  const [waistUnitState, setWaistUnitState] = useState<WaistUnit>(waistUnit);
-  const [weightUnitState, setWeightUnitState] = useState<WeightUnit>(weightUnit);
 
   const person = people.find((p) => p.id === personId);
 
@@ -132,9 +131,9 @@ export function SprintClient({ people, weightUnit, waistUnit, habitLogs, waistLo
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
       .map((w) => ({
         day: new Date(w.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
-        waist: Number(cmToDisplay(w.waistCm, waistUnitState).toFixed(1)),
+        waist: Number(cmToDisplay(w.waistCm, waistUnit).toFixed(1)),
       }));
-  }, [waistForPerson, waistUnitState]);
+  }, [waistForPerson, waistUnit]);
 
   async function startSprintToday() {
     if (!personId) return;
@@ -177,7 +176,7 @@ export function SprintClient({ people, weightUnit, waistUnit, habitLogs, waistLo
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           personId,
-          waistCm: displayToCm(waistVal, waistUnitState),
+          waistCm: displayToCm(waistVal, waistUnit),
           photoTaken,
         }),
       });
@@ -187,7 +186,7 @@ export function SprintClient({ people, weightUnit, waistUnit, habitLogs, waistLo
           await fetch("/api/weight", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ personId, weightKg: displayToKg(weightVal, weightUnitState) }),
+            body: JSON.stringify({ personId, weightKg: displayToKg(weightVal, weightUnit) }),
           });
         }
       }
@@ -382,48 +381,26 @@ export function SprintClient({ people, weightUnit, waistUnit, habitLogs, waistLo
             <p className="label">Weekly check-in</p>
             <div className="flex flex-wrap items-end gap-3">
               <div>
-                <label className="label">Waist</label>
-                <div className="flex gap-1">
-                  <input
-                    type="number"
-                    step="0.1"
-                    className="input w-24"
-                    placeholder={waistUnitState}
-                    value={waistInput}
-                    onChange={(e) => setWaistInput(e.target.value)}
-                  />
-                  {(["cm", "in"] as WaistUnit[]).map((u) => (
-                    <button
-                      key={u}
-                      className={waistUnitState === u ? "btn-primary px-2" : "btn-secondary px-2"}
-                      onClick={() => setWaistUnitState(u)}
-                    >
-                      {u}
-                    </button>
-                  ))}
-                </div>
+                <label className="label">Waist ({waistUnit})</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  className="input w-24"
+                  placeholder={waistUnit}
+                  value={waistInput}
+                  onChange={(e) => setWaistInput(e.target.value)}
+                />
               </div>
               <div>
-                <label className="label">Weight (optional)</label>
-                <div className="flex gap-1">
-                  <input
-                    type="number"
-                    step="0.1"
-                    className="input w-24"
-                    placeholder={weightUnitState}
-                    value={weightInput}
-                    onChange={(e) => setWeightInput(e.target.value)}
-                  />
-                  {(["kg", "lbs"] as WeightUnit[]).map((u) => (
-                    <button
-                      key={u}
-                      className={weightUnitState === u ? "btn-primary px-2" : "btn-secondary px-2"}
-                      onClick={() => setWeightUnitState(u)}
-                    >
-                      {u}
-                    </button>
-                  ))}
-                </div>
+                <label className="label">Weight, optional ({weightUnit})</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  className="input w-24"
+                  placeholder={weightUnit}
+                  value={weightInput}
+                  onChange={(e) => setWeightInput(e.target.value)}
+                />
               </div>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={photoTaken} onChange={(e) => setPhotoTaken(e.target.checked)} />
@@ -433,6 +410,13 @@ export function SprintClient({ people, weightUnit, waistUnit, habitLogs, waistLo
             <button className="btn-primary self-start" disabled={busy || !waistInput} onClick={submitCheckIn}>
               Save check-in
             </button>
+            <p className="text-xs text-slate-400">
+              Want cm/in or kg/lbs? Change units in{" "}
+              <Link href="/settings" className="underline">
+                Settings
+              </Link>
+              .
+            </p>
           </div>
 
           <div className="card">
@@ -457,7 +441,7 @@ export function SprintClient({ people, weightUnit, waistUnit, habitLogs, waistLo
               <div key={w.id} className="card flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium">
-                    {cmToDisplay(w.waistCm, waistUnitState).toFixed(1)} {waistUnitState}
+                    {cmToDisplay(w.waistCm, waistUnit).toFixed(1)} {waistUnit}
                     {w.photoTaken ? " · 📷" : ""}
                   </p>
                   <p className="text-xs text-slate-500">
