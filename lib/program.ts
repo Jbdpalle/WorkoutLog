@@ -198,12 +198,25 @@ export function getProgramDay(
   return { elapsedDays, dayInCycle, cycleNumber, phase: getPhaseForDay(dayInCycle) };
 }
 
-export type WorkoutType = "A" | "B" | "MIN";
+export type WorkoutType = "A" | "B" | "MIN" | "KB";
 
 export interface ExerciseTemplate {
   name: string;
   targetReps: string;
 }
+
+/** Kettlebell session — 9 exercises, 5 sets of 5 by default, weight entered per set. */
+export const KETTLEBELL_WORKOUT: ExerciseTemplate[] = [
+  { name: "Kettlebell Rows", targetReps: "5" },
+  { name: "Kettlebell Swings", targetReps: "5" },
+  { name: "Kettlebell Goblet Squat", targetReps: "5" },
+  { name: "Kettlebell Deadlift", targetReps: "5" },
+  { name: "Kettlebell Clean and Press", targetReps: "5" },
+  { name: "Kettlebell Bicep Curls", targetReps: "5" },
+  { name: "Kettlebell Tricep Extension", targetReps: "5" },
+  { name: "Kettlebell Chest Pulls", targetReps: "5" },
+  { name: "Kettlebell Halos", targetReps: "5" },
+];
 
 export function getWorkoutTemplate(
   type: WorkoutType,
@@ -214,6 +227,10 @@ export function getWorkoutTemplate(
     name,
     targetReps: t ? t[key] : phase.guidance ? "by feel — see phase notes" : "",
   });
+
+  if (type === "KB") {
+    return KETTLEBELL_WORKOUT;
+  }
 
   if (type === "MIN") {
     return MINIMUM_DAY.map((e) => ({ name: e.name, targetReps: e.target }));

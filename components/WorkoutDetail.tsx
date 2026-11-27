@@ -18,6 +18,7 @@ interface Props {
 
 interface RoundEntry {
   actualReps: string;
+  actualWeight: string;
   completed: boolean;
 }
 
@@ -35,7 +36,11 @@ function buildRoundState(workout: WorkoutWithExtras, template: ExerciseTemplate[
       data[r][p.id] = {};
       for (const t of template) {
         const ex = existingForRound.find((e) => e.personId === p.id && e.name === t.name);
-        data[r][p.id][t.name] = { actualReps: ex?.actualReps ?? "", completed: ex?.completed ?? false };
+        data[r][p.id][t.name] = {
+          actualReps: ex?.actualReps ?? "",
+          actualWeight: ex?.actualWeight ?? "",
+          completed: ex?.completed ?? false,
+        };
       }
     }
   }
@@ -62,7 +67,23 @@ export function WorkoutDetail({ workout, template }: Props) {
       ...prev,
       [round]: {
         ...prev[round],
-        [personId]: { ...prev[round][personId], [name]: { actualReps: value, completed: Boolean(value) } },
+        [personId]: {
+          ...prev[round][personId],
+          [name]: { ...prev[round][personId][name], actualReps: value, completed: Boolean(value) },
+        },
+      },
+    }));
+  }
+
+  function setWeight(round: number, personId: string, name: string, value: string) {
+    setRoundData((prev) => ({
+      ...prev,
+      [round]: {
+        ...prev[round],
+        [personId]: {
+          ...prev[round][personId],
+          [name]: { ...prev[round][personId][name], actualWeight: value },
+        },
       },
     }));
   }
@@ -77,7 +98,7 @@ export function WorkoutDetail({ workout, template }: Props) {
           ...prev[round],
           [personId]: {
             ...prev[round][personId],
-            [name]: { completed, actualReps: completed ? target : "" },
+            [name]: { ...current, completed, actualReps: completed ? target : "" },
           },
         },
       };
@@ -105,6 +126,7 @@ export function WorkoutDetail({ workout, template }: Props) {
               name: t.name,
               targetReps: t.targetReps,
               actualReps: roundData[round][p.id][t.name].actualReps || null,
+              actualWeight: roundData[round][p.id][t.name].actualWeight || null,
               completed: roundData[round][p.id][t.name].completed,
             })),
           })),
@@ -222,6 +244,12 @@ export function WorkoutDetail({ workout, template }: Props) {
                   placeholder={`e.g. ${t.targetReps || "done"}`}
                   value={roundData[r][participants[0].id][t.name]?.actualReps ?? ""}
                   onChange={(e) => setReps(r, participants[0].id, t.name, e.target.value)}
+                />
+                <input
+                  className="input w-28"
+                  placeholder="weight"
+                  value={roundData[r][participants[0].id][t.name]?.actualWeight ?? ""}
+                  onChange={(e) => setWeight(r, participants[0].id, t.name, e.target.value)}
                 />
               </div>
             ))

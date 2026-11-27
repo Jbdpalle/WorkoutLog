@@ -150,6 +150,10 @@ model Exercise {
   name       String
   targetReps String?
   actualReps String?
+  /// Free text like "16kg" or "2x12kg" — kettlebell work has mixed weights
+  /// per exercise, so this isn't a fixed unit/number like the program's
+  /// bodyweight exercises.
+  actualWeight String?
   /// Set on shared/family workouts, where logging is a tick-mark rather
   /// than typed reps; actualReps still gets filled in (= targetReps) so
   /// individual progress charts have a real number either way.

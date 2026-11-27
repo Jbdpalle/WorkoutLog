@@ -29,6 +29,7 @@ export async function POST(
     name: string;
     targetReps: string | null;
     actualReps: string | null;
+    actualWeight: string | null;
     completed: boolean;
     order: number;
   }[] = [];
@@ -43,6 +44,7 @@ export async function POST(
         name: e.name,
         targetReps: e.targetReps ?? null,
         actualReps: e.actualReps ?? null,
+        actualWeight: e.actualWeight ?? null,
         completed: Boolean(e.completed),
         order: i,
       });

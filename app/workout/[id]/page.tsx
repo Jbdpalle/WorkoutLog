@@ -21,7 +21,7 @@ export default async function WorkoutDetailPage({
 
   if (!workout) notFound();
 
-  const type = (["A", "B", "MIN"].includes(workout.workoutType) ? workout.workoutType : "A") as WorkoutType;
+  const type = (["A", "B", "MIN", "KB"].includes(workout.workoutType) ? workout.workoutType : "A") as WorkoutType;
   const phase = getPhaseForDay(workout.programDay ?? 1);
   const template = getWorkoutTemplate(type, phase);
 

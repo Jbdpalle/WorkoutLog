@@ -22,6 +22,7 @@ const TYPE_LABELS: Record<WorkoutType, string> = {
   A: "A — Strength",
   B: "B — Athletic",
   MIN: "Minimum Day",
+  KB: "Kettlebell",
 };
 
 const PLAN_COPY: Record<DayPlan["type"], string> = {
@@ -59,7 +60,7 @@ export function NewWorkoutForm({
     setType(t);
     // Reset to a sensible default when switching — but leave it alone if
     // they're just re-clicking the type they're already on.
-    if (t !== type) setRounds(t === "MIN" ? 1 : phaseRoundsDefault);
+    if (t !== type) setRounds(t === "MIN" ? 1 : t === "KB" ? 5 : phaseRoundsDefault);
   }
 
   function reset() {
@@ -127,6 +128,8 @@ export function NewWorkoutForm({
           <p className="mt-1 text-xs text-slate-500">
             {type === "MIN"
               ? "Normally 1 round (~10 min) — bump up Rounds below if you want more."
+              : type === "KB"
+              ? "9 kettlebell exercises, 5 reps each — enter the weight you used per set."
               : `${phaseLabel} · target reps prefilled per round`}
           </p>
         </div>

@@ -24,7 +24,9 @@ export default async function NewWorkoutPage({
   const defaultPerson = await getDefaultPerson();
 
   const queryType =
-    sp.type === "A" || sp.type === "B" || sp.type === "MIN" ? (sp.type as WorkoutType) : null;
+    sp.type === "A" || sp.type === "B" || sp.type === "MIN" || sp.type === "KB"
+      ? (sp.type as WorkoutType)
+      : null;
   const planType = weeklyPlan.type === "A" || weeklyPlan.type === "B" ? weeklyPlan.type : null;
   // Minimum Day is for when you're too tired/busy to do a *scheduled* A/B
   // session — not the default for a rest/mobility day, which just has no

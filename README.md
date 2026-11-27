@@ -8,13 +8,17 @@ skipping rope, 3 sessions/week).
   progress charts (water & sleep last 14 days, push-up trend across recent
   workouts), and today's plan straight from your notes' weekly rotation
   (e.g. "Today (Wednesday) — Workout B", or a rest/mobility day).
-- **Log a workout** — pick Workout A (Strength), Workout B (Athletic), or a
-  Minimum Day, set the date and number of rounds, then log **each round
-  separately** — round 1's actual reps don't have to match round 2's, and
-  you can come back and edit either one independently at any time. Did the
-  same thing twice? Hit **Same as round N** to copy a previous round's
-  entries into the current one and just adjust what changed, instead of
-  re-entering everything.
+- **Log a workout** — pick Workout A (Strength), Workout B (Athletic), a
+  Minimum Day, or **Kettlebell** (9 exercises — rows, swings, goblet squat,
+  deadlift, clean and press, bicep curls, tricep extension, chest pulls,
+  halos — defaults to 5 rounds of 5 reps, with a weight field per exercise
+  per round since kettlebell weight varies set to set), set the date and
+  number of rounds, then log **each round separately** — round 1's actual
+  reps don't have to match round 2's, and you can come back and edit either
+  one independently at any time. Did the same thing twice? Hit **Same as
+  round N** to copy a previous round's entries (reps and weight both) into
+  the current one and just adjust what changed, instead of re-entering
+  everything.
 - **History** — browse every past workout, water, sleep, and weight entry;
   click any workout to see its full round-by-round breakdown, edit any
   round, or delete the whole entry.
@@ -124,6 +128,13 @@ Day 1, and start logging.
   Food and Training "expand" buttons toggled the right detail rows; all
   against a real local Postgres instance via a real browser, test entries
   deleted afterward.
+- For the Kettlebell workout type: started one from the New Workout form
+  and confirmed Rounds defaulted to 5; confirmed all 9 exercises appeared
+  in every round; entered reps and a weight for each exercise in round 1,
+  saved, reloaded the page, and confirmed every value (including the
+  weight field, which didn't exist before this) came back exactly as
+  entered — against a real local Postgres instance via a real browser,
+  test entries deleted afterward.
 
 ## Your data / backup
 
