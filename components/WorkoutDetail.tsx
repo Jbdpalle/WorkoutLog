@@ -28,13 +28,30 @@ type RoundData = Record<number, Record<string, Record<string, RoundEntry>>>;
 function buildRoundState(workout: WorkoutWithExtras, template: ExerciseTemplate[], participants: Person[]) {
   const data: RoundData = {};
   const saved: Record<number, boolean> = {};
+  const exerciseLists: Record<number, ExerciseTemplate[]> = {};
   for (let r = 1; r <= Math.max(workout.rounds, 1); r++) {
     const existingForRound = workout.exercises.filter((e) => e.round === r);
     saved[r] = existingForRound.length > 0;
+
+    // Once a round's been saved, its own exercise list (in the order it was
+    // saved, which may include ones added beyond the template) is the
+    // source of truth — not the template, which only seeds a fresh round.
+    let names: ExerciseTemplate[];
+    if (existingForRound.length > 0) {
+      const byName = new Map<string, string>();
+      for (const e of [...existingForRound].sort((a, b) => a.order - b.order)) {
+        if (!byName.has(e.name)) byName.set(e.name, e.targetReps ?? "");
+      }
+      names = [...byName.entries()].map(([name, targetReps]) => ({ name, targetReps }));
+    } else {
+      names = template;
+    }
+    exerciseLists[r] = names;
+
     data[r] = {};
     for (const p of participants) {
       data[r][p.id] = {};
-      for (const t of template) {
+      for (const t of names) {
         const ex = existingForRound.find((e) => e.personId === p.id && e.name === t.name);
         data[r][p.id][t.name] = {
           actualReps: ex?.actualReps ?? "",
@@ -44,7 +61,7 @@ function buildRoundState(workout: WorkoutWithExtras, template: ExerciseTemplate[
       }
     }
   }
-  return { data, saved };
+  return { data, saved, exerciseLists };
 }
 
 export function WorkoutDetail({ workout, template }: Props) {
@@ -55,12 +72,42 @@ export function WorkoutDetail({ workout, template }: Props) {
   const initial = buildRoundState(workout, template, participants);
   const [roundData, setRoundData] = useState<RoundData>(initial.data);
   const [roundSaved, setRoundSaved] = useState(initial.saved);
+  const [exerciseLists, setExerciseLists] = useState<Record<number, ExerciseTemplate[]>>(initial.exerciseLists);
+  const [newExerciseName, setNewExerciseName] = useState<Record<number, string>>({});
   const [savingRound, setSavingRound] = useState<number | null>(null);
 
   const [date, setDate] = useState(dayKey(workout.date));
   const [notes, setNotes] = useState(workout.notes ?? "");
   const [durationMin, setDurationMin] = useState(workout.durationMin?.toString() ?? "");
   const [busy, setBusy] = useState(false);
+
+  function addExercise(round: number) {
+    const name = (newExerciseName[round] ?? "").trim();
+    if (!name) return;
+    if (exerciseLists[round].some((t) => t.name.toLowerCase() === name.toLowerCase())) return;
+    setExerciseLists((prev) => ({ ...prev, [round]: [...prev[round], { name, targetReps: "" }] }));
+    setRoundData((prev) => {
+      const updated = { ...prev[round] };
+      for (const p of participants) {
+        updated[p.id] = { ...updated[p.id], [name]: { actualReps: "", actualWeight: "", completed: false } };
+      }
+      return { ...prev, [round]: updated };
+    });
+    setNewExerciseName((prev) => ({ ...prev, [round]: "" }));
+  }
+
+  function removeExercise(round: number, name: string) {
+    setExerciseLists((prev) => ({ ...prev, [round]: prev[round].filter((t) => t.name !== name) }));
+    setRoundData((prev) => {
+      const updated = { ...prev[round] };
+      for (const p of participants) {
+        const rest = { ...updated[p.id] };
+        delete rest[name];
+        updated[p.id] = rest;
+      }
+      return { ...prev, [round]: updated };
+    });
+  }
 
   function setReps(round: number, personId: string, name: string, value: string) {
     setRoundData((prev) => ({
@@ -110,6 +157,10 @@ export function WorkoutDetail({ workout, template }: Props) {
       ...prev,
       [round]: JSON.parse(JSON.stringify(prev[round - 1])),
     }));
+    setExerciseLists((prev) => ({
+      ...prev,
+      [round]: JSON.parse(JSON.stringify(prev[round - 1])),
+    }));
   }
 
   async function saveRound(round: number) {
@@ -122,7 +173,7 @@ export function WorkoutDetail({ workout, template }: Props) {
           round,
           byPerson: participants.map((p) => ({
             personId: p.id,
-            exercises: template.map((t) => ({
+            exercises: exerciseLists[round].map((t) => ({
               name: t.name,
               targetReps: t.targetReps,
               actualReps: roundData[round][p.id][t.name].actualReps || null,
@@ -232,34 +283,54 @@ export function WorkoutDetail({ workout, template }: Props) {
           </div>
 
           {!isGroup ? (
-            // Solo workout — one text input per exercise, as before.
-            template.map((t) => (
-              <div key={t.name} className="flex items-center gap-3">
-                <div className="w-40 shrink-0">
-                  <p className="text-sm font-medium">{t.name}</p>
-                  <p className="text-xs text-slate-500">target: {t.targetReps || "—"}</p>
+            // Solo workout — one text input per exercise.
+            exerciseLists[r].map((t) => (
+              <div key={t.name} className="flex flex-col gap-1.5 border-b border-slate-100 pb-2 last:border-0 last:pb-0 dark:border-slate-800">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium">{t.name}</p>
+                    <p className="text-xs text-slate-500">target: {t.targetReps || "—"}</p>
+                  </div>
+                  <button
+                    className="shrink-0 text-slate-400 hover:text-red-500"
+                    title="Remove this exercise from this round"
+                    onClick={() => removeExercise(r, t.name)}
+                  >
+                    ✕
+                  </button>
                 </div>
-                <input
-                  className="input"
-                  placeholder={`e.g. ${t.targetReps || "done"}`}
-                  value={roundData[r][participants[0].id][t.name]?.actualReps ?? ""}
-                  onChange={(e) => setReps(r, participants[0].id, t.name, e.target.value)}
-                />
-                <input
-                  className="input w-28"
-                  placeholder="weight"
-                  value={roundData[r][participants[0].id][t.name]?.actualWeight ?? ""}
-                  onChange={(e) => setWeight(r, participants[0].id, t.name, e.target.value)}
-                />
+                <div className="flex gap-2">
+                  <input
+                    className="input"
+                    placeholder={`e.g. ${t.targetReps || "done"}`}
+                    value={roundData[r][participants[0].id][t.name]?.actualReps ?? ""}
+                    onChange={(e) => setReps(r, participants[0].id, t.name, e.target.value)}
+                  />
+                  <input
+                    className="input"
+                    placeholder="weight"
+                    value={roundData[r][participants[0].id][t.name]?.actualWeight ?? ""}
+                    onChange={(e) => setWeight(r, participants[0].id, t.name, e.target.value)}
+                  />
+                </div>
               </div>
             ))
           ) : (
             // Shared workout — same exercises for everyone, tick each person off.
-            template.map((t) => (
+            exerciseLists[r].map((t) => (
               <div key={t.name} className="flex flex-col gap-1.5 border-b border-slate-100 pb-2 last:border-0 last:pb-0 dark:border-slate-800">
-                <div>
-                  <p className="text-sm font-medium">{t.name}</p>
-                  <p className="text-xs text-slate-500">target: {t.targetReps || "—"}</p>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium">{t.name}</p>
+                    <p className="text-xs text-slate-500">target: {t.targetReps || "—"}</p>
+                  </div>
+                  <button
+                    className="shrink-0 text-slate-400 hover:text-red-500"
+                    title="Remove this exercise from this round"
+                    onClick={() => removeExercise(r, t.name)}
+                  >
+                    ✕
+                  </button>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {participants.map((p) => {
@@ -279,6 +350,19 @@ export function WorkoutDetail({ workout, template }: Props) {
               </div>
             ))
           )}
+
+          <div className="flex items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+            <input
+              className="input"
+              placeholder="Add an exercise for this round…"
+              value={newExerciseName[r] ?? ""}
+              onChange={(e) => setNewExerciseName((prev) => ({ ...prev, [r]: e.target.value }))}
+              onKeyDown={(e) => e.key === "Enter" && addExercise(r)}
+            />
+            <button className="btn-secondary shrink-0" onClick={() => addExercise(r)}>
+              Add
+            </button>
+          </div>
 
           <button
             className="btn-primary self-start"

@@ -18,7 +18,10 @@ skipping rope, 3 sessions/week).
   one independently at any time. Did the same thing twice? Hit **Same as
   round N** to copy a previous round's entries (reps and weight both) into
   the current one and just adjust what changed, instead of re-entering
-  everything.
+  everything. None of the preset exercise lists (including Kettlebell's)
+  are fixed once you're logging a round — **add an exercise** you did that
+  isn't in the list, or hit **✕** to drop one you skipped that day, per
+  round. Works the same whether you're logging solo or as a group.
 - **History** — browse every past workout, water, sleep, and weight entry;
   click any workout to see its full round-by-round breakdown, edit any
   round, or delete the whole entry. Each tab now also carries its trend
@@ -189,6 +192,17 @@ Day 1, and start logging.
   confirmed the Sprint check-in form's waist/weight unit labels follow
   whatever's set in Settings now, instead of their own separate (and
   previously non-persistent) toggle.
+- For add/remove exercises per round: added a custom exercise ("Farmer
+  carries") to a solo Kettlebell round, filled in reps and weight, saved,
+  reloaded the page, and confirmed it came back exactly as entered (this
+  specifically exercises the part that used to silently drop anything not
+  in the fixed template — a saved round's own exercise list, not the
+  template, now seeds it on reload). Removed a preset exercise from that
+  same round, saved, reloaded, confirmed it stayed gone. Separately did the
+  same add/tick/save/reload cycle on a 2-person group workout and
+  confirmed the added exercise got a tick button per person and the tick
+  persisted. All against a real local Postgres instance via a real
+  browser; test workouts deleted afterward.
 
 ## Your data / backup
 
